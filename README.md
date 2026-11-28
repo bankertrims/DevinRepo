@@ -43,7 +43,7 @@ Browser ──▶ Next.js app router ──▶ server actions ──▶ auditedM
 ```bash
 cp .env.example apps/web/.env.local   # DATABASE_URL + NEXTAUTH_SECRET (required)
 # set NEXTAUTH_SECRET (app refuses to start without a strong one):
-sed -i "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" apps/web/.env.local
+sed -i.bak "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" apps/web/.env.local && rm apps/web/.env.local.bak
 docker compose up -d                  # start Postgres
 pnpm install
 pnpm db:push                          # create schema
