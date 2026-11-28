@@ -164,7 +164,9 @@ export function QueueTable({
       </div>
 
       <div className="rounded-xl border bg-card p-4 shadow-sm">
+        {/* key remounts the table on chip change so page/filters/sort reset instead of clamping stale state */}
         <DataTable
+          key={chip ?? "all"}
           columns={columns}
           rows={visible}
           rowKey={(r) => r.id}
