@@ -54,17 +54,24 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           mustRotatePassword: user.mustRotatePassword,
+          passwordHash: user.passwordHash,
         };
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
-      const u = user as unknown as { id?: string; role?: Role; mustRotatePassword?: boolean } | undefined;
+      const u = user as unknown as {
+        id?: string;
+        role?: Role;
+        mustRotatePassword?: boolean;
+        passwordHash?: string;
+      } | undefined;
       if (u?.id) {
         token.id = u.id;
         token.role = u.role;
         token.mustRotatePassword = u.mustRotatePassword ?? false;
+        token.passwordHash = u.passwordHash;
         return token;
       }
       // Re-read the user on every session read so role changes and deletions
@@ -72,9 +79,11 @@ export const authOptions: NextAuthOptions = {
       if (typeof token.id !== "string") throw new Error("SESSION_INVALID");
       const current = await db.query.users.findFirst({
         where: eq(users.id, token.id),
-        columns: { id: true, email: true, name: true, role: true, mustRotatePassword: true },
+        columns: { id: true, email: true, name: true, role: true, mustRotatePassword: true, passwordHash: true },
       });
       if (!current) throw new Error("SESSION_REVOKED");
+      // Rotating the password invalidates sessions minted against the old one.
+      if (current.passwordHash !== token.passwordHash) throw new Error("SESSION_REVOKED");
       token.role = current.role;
       token.name = current.name;
       token.email = current.email;
