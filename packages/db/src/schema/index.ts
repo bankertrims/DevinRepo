@@ -17,6 +17,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
+  mustRotatePassword: boolean("must_rotate_password").notNull().default(false),
   role: roleEnum("role").notNull().default("viewer"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

@@ -25,7 +25,13 @@ async function main() {
       .insert(users)
       // Cost 10 matches seeded users and the dummy hash sign-in compares
       // unknown emails against, so timing doesn't reveal provisioned accounts.
-      .values({ email, name, passwordHash: bcrypt.hashSync(password, 10), role: "admin" })
+      .values({
+        email,
+        name,
+        passwordHash: bcrypt.hashSync(password, 10),
+        role: "admin",
+        mustRotatePassword: true,
+      })
       .returning();
     await tx.insert(auditLogs).values({
       actorId: null,
@@ -40,7 +46,8 @@ async function main() {
   });
 
   console.log(`Created admin ${created.email}.`);
-  console.log(`One-time password (shown once, store it securely): ${password}`);
+  console.log(`Initial password (shown once, store it securely): ${password}`);
+  console.log("The account must set a new password at first sign-in; the initial password then stops working.");
   process.exit(0);
 }
 

@@ -16,6 +16,7 @@ declare module "next-auth" {
       email: string;
       name: string;
       role: Role;
+      mustRotatePassword: boolean;
     };
   }
 }
@@ -52,16 +53,18 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           role: user.role,
+          mustRotatePassword: user.mustRotatePassword,
         };
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
-      const u = user as unknown as { id?: string; role?: Role } | undefined;
+      const u = user as unknown as { id?: string; role?: Role; mustRotatePassword?: boolean } | undefined;
       if (u?.id) {
         token.id = u.id;
         token.role = u.role;
+        token.mustRotatePassword = u.mustRotatePassword ?? false;
         return token;
       }
       // Re-read the user on every session read so role changes and deletions
@@ -69,12 +72,13 @@ export const authOptions: NextAuthOptions = {
       if (typeof token.id !== "string") throw new Error("SESSION_INVALID");
       const current = await db.query.users.findFirst({
         where: eq(users.id, token.id),
-        columns: { id: true, email: true, name: true, role: true },
+        columns: { id: true, email: true, name: true, role: true, mustRotatePassword: true },
       });
       if (!current) throw new Error("SESSION_REVOKED");
       token.role = current.role;
       token.name = current.name;
       token.email = current.email;
+      token.mustRotatePassword = current.mustRotatePassword;
       return token;
     },
     async session({ session, token }) {
@@ -83,6 +87,7 @@ export const authOptions: NextAuthOptions = {
         session.user.role = token.role as Role;
         session.user.name = token.name as string;
         session.user.email = token.email as string;
+        session.user.mustRotatePassword = (token.mustRotatePassword as boolean) ?? false;
       }
       return session;
     },
