@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireRole, type Role } from "@/lib/auth";
-import { auditedMutation } from "./audit";
+import { auditedMutation, type AuditTx, type Json } from "./audit";
 
 export type FormState = {
   ok: boolean;
@@ -25,17 +25,32 @@ function toFormError(e: unknown): string {
  * `auditOpts.roles` is required: the action calls `requireRole(...roles)`
  * before parsing input or writing anything, so callers that don't hold one of
  * the listed roles are rejected server-side.
+ *
+ * The audit row's `after` records only what the caller opts into: either
+ * `auditFields` (an allowlist of parsed fields) or `describeAfter`. With
+ * neither, `after` is null, so submitted values are never logged by default.
  */
 export function createFormAction<S extends z.ZodTypeAny>(
   schema: S,
-  handler: (data: z.infer<S>, tx: import("./audit").AuditTx) => Promise<void>,
+  handler: (data: z.infer<S>, tx: AuditTx) => Promise<void>,
   auditOpts: {
     roles: [Role, ...Role[]];
     action: string;
     entity: string;
-    entityId?: (data: z.infer<S>) => string | null;
-  },
+    entityId?: (data: z.infer<S>) => string | null | Promise<string | null>;
+  } & (
+    | { auditFields?: readonly (keyof z.infer<S> & string)[]; describeAfter?: never }
+    | { describeAfter: (data: z.infer<S>) => Json | Promise<Json>; auditFields?: never }
+  ),
 ) {
+  const describeAfter = async (data: z.infer<S>): Promise<Json> => {
+    if (auditOpts.describeAfter) return auditOpts.describeAfter(data);
+    if (!auditOpts.auditFields?.length) return null;
+    const record = data as Record<string, unknown>;
+    return Object.fromEntries(
+      auditOpts.auditFields.filter((k) => k in record).map((k) => [k, record[k]]),
+    );
+  };
   return async function action(
     _prev: FormState,
     formData: FormData,
@@ -55,12 +70,16 @@ export function createFormAction<S extends z.ZodTypeAny>(
       return { ok: false, error: "Validation failed", fieldErrors };
     }
     try {
+      // Awaited: callbacks declared in a "use server" module are compiled into
+      // async server references, so they return promises at runtime.
+      const entityId = (await auditOpts.entityId?.(parsed.data)) ?? null;
+      const after = await describeAfter(parsed.data);
       await auditedMutation({
         action: auditOpts.action,
         entity: auditOpts.entity,
-        entityId: auditOpts.entityId?.(parsed.data) ?? null,
+        entityId,
         mutate: (tx) => handler(parsed.data, tx),
-        describeAfter: () => parsed.data as Record<string, unknown>,
+        describeAfter: () => after,
       });
       return { ok: true };
     } catch (e) {
