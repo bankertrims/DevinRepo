@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { getServerSession } from "next-auth";
 import { db, users } from "@repo/db";
 import { eq } from "drizzle-orm";
+import { getNextAuthSecret } from "./auth-secret";
 
 export type Role = "admin" | "reviewer" | "viewer";
 
@@ -18,7 +19,10 @@ declare module "next-auth" {
   }
 }
 
+const secret = getNextAuthSecret();
+
 export const authOptions: NextAuthOptions = {
+  secret,
   session: { strategy: "jwt" },
   providers: [
     CredentialsProvider({

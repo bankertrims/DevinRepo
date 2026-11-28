@@ -14,7 +14,8 @@ Ops Console — a prototype proving a 60-engineer team can replace Microsoft Pow
 ## Setup and commands
 
 ```bash
-cp .env.example apps/web/.env.local   # required — provides DATABASE_URL and NEXTAUTH_SECRET
+cp .env.example apps/web/.env.local   # required — provides DATABASE_URL; NEXTAUTH_SECRET is blank
+sed -i "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" apps/web/.env.local   # required — app refuses to start with a missing/weak/example secret
 docker compose up -d                  # Postgres 16 on 127.0.0.1:5432
 pnpm install
 pnpm db:push && pnpm db:seed          # deterministic seed (PRNG seed=42)
