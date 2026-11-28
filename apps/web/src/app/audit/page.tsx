@@ -15,6 +15,8 @@ export default async function AuditPage() {
     action: e.action,
     entity: e.entity,
     entityId: e.entityId ?? "",
+    before: e.before ? JSON.stringify(e.before) : "",
+    after: e.after ? JSON.stringify(e.after) : "",
     createdAt: e.createdAt.toISOString(),
   }));
 
