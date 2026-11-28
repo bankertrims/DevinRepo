@@ -1,11 +1,14 @@
 import { desc } from "drizzle-orm";
 import { db, refunds } from "@repo/db";
+import { CircleDollarSign, Hourglass, Inbox, Timer } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import { RefundsTable, type RefundRow } from "./refunds-table";
 
@@ -17,6 +20,35 @@ function fmtCurrency(amount: number, currency: string) {
   );
 }
 
+function StatCard({
+  label,
+  subtext,
+  icon,
+  iconClassName,
+  children,
+}: {
+  label: string;
+  subtext: string;
+  icon: React.ReactNode;
+  iconClassName: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="transition-shadow hover:shadow-md">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {label}
+          </p>
+          <div className={cn("rounded-lg p-2", iconClassName)}>{icon}</div>
+        </div>
+        <div className="mt-2">{children}</div>
+        <p className="mt-1.5 text-xs text-muted-foreground">{subtext}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default async function RefundsPage() {
   const session = await getSession();
   const canAct =
@@ -24,9 +56,9 @@ export default async function RefundsPage() {
 
   const all = await db.select().from(refunds).orderBy(desc(refunds.createdAt));
 
+  const approved = all.filter((r) => r.status === "approved");
   const volumeByCurrency = new Map<string, number>();
-  for (const r of all) {
-    if (r.status !== "approved") continue;
+  for (const r of approved) {
     volumeByCurrency.set(
       r.currency,
       (volumeByCurrency.get(r.currency) ?? 0) + Number(r.amount),
@@ -34,7 +66,7 @@ export default async function RefundsPage() {
   }
   const volumeLines = Array.from(volumeByCurrency.entries())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([currency, total]) => `${fmtCurrency(total, currency)} ${currency}`);
+    .map(([currency, total]) => ({ currency, formatted: fmtCurrency(total, currency) }));
 
   const pendingCount = all.filter((r) => r.status === "pending").length;
 
@@ -70,50 +102,87 @@ export default async function RefundsPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Refunds</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight">Refunds</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Review and process customer refund requests.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Approved volume (by currency)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {volumeLines.length === 0 ? (
-              <div className="text-2xl font-semibold">—</div>
-            ) : (
-              volumeLines.map((line) => (
-                <div key={line} className="text-2xl font-semibold">
-                  {line}
+        <StatCard
+          label="Approved volume"
+          subtext={`${approved.length} approved refund${approved.length === 1 ? "" : "s"}, grouped by currency`}
+          icon={<CircleDollarSign className="h-5 w-5" />}
+          iconClassName="bg-emerald-500/10 text-emerald-600"
+        >
+          {volumeLines.length === 0 ? (
+            <span className="text-3xl font-semibold tracking-tight">—</span>
+          ) : (
+            <div className="space-y-0.5">
+              {volumeLines.map(({ currency, formatted }) => (
+                <div key={currency} className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-semibold tracking-tight tabular-nums">
+                    {formatted}
+                  </span>
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {currency}
+                  </span>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Pending refunds</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold">{pendingCount}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Avg processing time (processed refunds)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-semibold">{avgProcessing}</div>
-          </CardContent>
-        </Card>
+              ))}
+            </div>
+          )}
+        </StatCard>
+        <StatCard
+          label="Pending review"
+          subtext={`of ${all.length} total refund${all.length === 1 ? "" : "s"}`}
+          icon={<Hourglass className="h-5 w-5" />}
+          iconClassName="bg-amber-500/10 text-amber-600"
+        >
+          <span className="text-3xl font-semibold tracking-tight tabular-nums">
+            {pendingCount}
+          </span>
+        </StatCard>
+        <StatCard
+          label="Avg processing time"
+          subtext={`${processed.length} processed refund${processed.length === 1 ? "" : "s"}, created to decision`}
+          icon={<Timer className="h-5 w-5" />}
+          iconClassName="bg-sky-500/10 text-sky-600"
+        >
+          <span className="text-3xl font-semibold tracking-tight tabular-nums">
+            {avgProcessing}
+          </span>
+        </StatCard>
       </div>
 
-      <RefundsTable rows={rows} canAct={canAct} />
+      {rows.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+            <div className="rounded-full bg-muted p-3">
+              <Inbox className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-medium">No refunds yet</p>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              When a customer refund request is created it will show up here for
+              review.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="pb-4">
+            <CardTitle className="text-base">All refunds</CardTitle>
+            <CardDescription>
+              Approve or deny pending requests; use the filters to narrow the
+              list.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RefundsTable rows={rows} canAct={canAct} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

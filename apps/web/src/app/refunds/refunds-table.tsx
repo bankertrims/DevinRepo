@@ -23,7 +23,9 @@ const statusVariant = {
 } as const;
 
 function fmtAmount(amount: string, currency: string) {
-  return `${new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(amount))} ${currency}`;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
+    Number(amount),
+  );
 }
 
 export function RefundsTable({
@@ -37,20 +39,33 @@ export function RefundsTable({
     {
       key: "customer",
       header: "Customer",
-      cell: (r) => r.customerName,
+      cell: (r) => <span className="font-medium">{r.customerName}</span>,
       sortValue: (r) => r.customerName,
     },
     {
       key: "amount",
       header: "Amount",
-      cell: (r) => fmtAmount(r.amount, r.currency),
+      cell: (r) => (
+        <span className="tabular-nums">
+          <span className="font-medium">{fmtAmount(r.amount, r.currency)}</span>{" "}
+          <span className="text-muted-foreground">{r.currency}</span>
+        </span>
+      ),
       sortValue: (r) => Number(r.amount),
     },
-    { key: "reason", header: "Reason", cell: (r) => r.reason },
+    {
+      key: "reason",
+      header: "Reason",
+      cell: (r) => <span className="text-muted-foreground">{r.reason}</span>,
+    },
     {
       key: "status",
       header: "Status",
-      cell: (r) => <Badge variant={statusVariant[r.status]}>{r.status}</Badge>,
+      cell: (r) => (
+        <Badge variant={statusVariant[r.status]}>
+          {r.status[0].toUpperCase() + r.status.slice(1)}
+        </Badge>
+      ),
       sortValue: (r) => r.status,
       filterValue: (r) => r.status,
       filterOptions: ["pending", "approved", "denied"],
@@ -58,7 +73,11 @@ export function RefundsTable({
     {
       key: "created",
       header: "Created",
-      cell: (r) => r.createdLabel,
+      cell: (r) => (
+        <span className="text-muted-foreground tabular-nums">
+          {r.createdLabel}
+        </span>
+      ),
       sortValue: (r) => r.createdAt,
     },
   ];
@@ -69,14 +88,19 @@ export function RefundsTable({
       header: "Actions",
       cell: (r) =>
         r.status === "pending" ? (
-          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+          <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
             <form action={approveRefund.bind(null, r.id)}>
               <Button type="submit" size="sm">
                 Approve
               </Button>
             </form>
             <form action={denyRefund.bind(null, r.id)}>
-              <Button type="submit" size="sm" variant="destructive">
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
                 Deny
               </Button>
             </form>
@@ -92,7 +116,7 @@ export function RefundsTable({
       rowKey={(r) => r.id}
       searchText={(r) => r.customerName}
       pageSize={15}
-      emptyMessage="No refunds found."
+      emptyMessage="No refunds match the current filters."
     />
   );
 }
