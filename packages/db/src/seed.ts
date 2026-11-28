@@ -16,6 +16,12 @@ function daysAgo(n: number) {
   d.setDate(d.getDate() - n);
   return d;
 }
+// a timestamp strictly after `base`, within `maxDays` days
+function after(base: Date, maxDays: number) {
+  const d = new Date(base);
+  d.setTime(d.getTime() + Math.floor(rand() * maxDays * 24 * 3600 * 1000) + 60000);
+  return d > new Date() ? new Date() : d;
+}
 
 const FIRST = [
   "Ava", "Liam", "Maya", "Noah", "Zoe", "Ethan", "Priya", "Mateo", "Ines",
@@ -86,7 +92,7 @@ async function main() {
       assignedReviewerId: status === "pending" && rand() < 0.3 ? null : pick(reviewers).id,
       notes: status === "escalated" ? "Escalated: document mismatch, needs compliance review." : null,
       createdAt: created,
-      updatedAt: daysAgo(Math.floor(rand() * 10)),
+      updatedAt: after(created, 10),
     };
   });
   const insertedCases = await db.insert(kycCases).values(caseRows).returning();
@@ -104,7 +110,7 @@ async function main() {
       status,
       customerName: name,
       reason: pick(REFUND_REASONS),
-      processedAt: status === "pending" ? null : daysAgo(Math.floor(rand() * 5)),
+      processedAt: status === "pending" ? null : after(created, 12),
       createdAt: created,
       updatedAt: created,
     };
@@ -138,9 +144,10 @@ async function main() {
       createdAt: c.createdAt,
     });
     if (c.status !== "pending") {
+      const actor = reviewers.find((r) => r.id === c.assignedReviewerId) ?? reviewer1;
       auditRows.push({
-        actorId: c.assignedReviewerId ?? reviewer1.id,
-        actorEmail: reviewer1.email,
+        actorId: actor.id,
+        actorEmail: actor.email,
         action: `kyc.case.${c.status}`,
         entity: "kyc_case",
         entityId: c.id,
