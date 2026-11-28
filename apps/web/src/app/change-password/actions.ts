@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, users } from "@repo/db";
 import { requireUser } from "@/lib/auth";
 import { auditedMutation } from "@/platform/audit";
@@ -24,6 +24,15 @@ export async function changePassword(
         ok: false,
         error: "Validation failed",
         fieldErrors: { next: `${MIN_PASSWORD_LENGTH} characters minimum` },
+      };
+    }
+    // bcrypt silently truncates at 72 bytes; a suffix-only change beyond that
+    // would be accepted here but still sign in with the old password.
+    if (Buffer.byteLength(next, "utf8") > 72) {
+      return {
+        ok: false,
+        error: "Validation failed",
+        fieldErrors: { next: "72 bytes maximum (bcrypt limit)" },
       };
     }
     if (next !== confirm) {
@@ -59,10 +68,17 @@ export async function changePassword(
       entity: "user",
       entityId: user.id,
       mutate: async (tx) => {
-        await tx
+        // Re-check the hash in the write itself: if a concurrent rotation
+        // already consumed this password, zero rows match and the attempt
+        // fails instead of overwriting the owner's new password.
+        const updated = await tx
           .update(users)
           .set({ passwordHash, mustRotatePassword: false })
-          .where(eq(users.id, user.id));
+          .where(and(eq(users.id, user.id), eq(users.passwordHash, row.passwordHash)))
+          .returning({ id: users.id });
+        if (updated.length === 0) {
+          throw new Error("Password was already changed; sign in with the new one.");
+        }
       },
       describeAfter: () => ({ rotated: true }),
     });
