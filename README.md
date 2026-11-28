@@ -1,1 +1,77 @@
-# DevinRepo
+# Ops Console — a Power Apps replacement prototype
+
+A working proof that a small team can own its internal tools as **real code** instead of renting them as Power Apps licenses. One shared platform layer (auth, audit logging, data tables, form scaffolding) makes the first app cheap and every app after it nearly free.
+
+Built in a monorepo by Devin sessions working in parallel against the same schema.
+
+## What's inside
+
+| App | Route | What it demos |
+|---|---|---|
+| KYC review queue | `/kyc` | The deep app: filtered queue, case detail, approve/reject/escalate, reviewer assignment, notes, per-case audit timeline |
+| Refunds dashboard | `/refunds` | Thin app: stat cards (volume, pending count, avg processing time), filterable table, approve/deny |
+| Feature-flag panel | `/flags` | Thin app: toggles, rollout % editing, visible change history — the audit log as a UI feature |
+| Audit log | `/audit` | Every mutation in every app, one table: who/when/what, before → after |
+
+## Architecture
+
+```
+DevinRepo/
+├── docker-compose.yml          # Postgres 16 for local dev
+├── apps/
+│   └── web/                    # Next.js 14 (app router, TypeScript)
+│       └── src/
+│           ├── platform/       # <-- the reusable foundation ("the point")
+│           │   ├── audit.ts        # auditedMutation(): every write logged who/when/what
+│           │   ├── data-table.tsx  # sorting + filtering + search + pagination for any rows
+│           │   └── form.ts         # zod-validated server actions with audit baked in
+│           ├── lib/auth.ts     # Auth.js (NextAuth) + role-based access: admin / reviewer / viewer
+│           ├── components/     # shadcn/ui-style components
+│           └── app/            # one route group per app: kyc/, refunds/, flags/, audit/
+└── packages/
+    └── db/                     # Drizzle ORM schema, client, seed script (@repo/db)
+```
+
+```
+Browser ──▶ Next.js app router ──▶ server actions ──▶ auditedMutation ──▶ Postgres
+                 │                        │
+            Auth.js RBAC            audit_logs row for every change
+```
+
+## Run it
+
+```bash
+docker compose up -d          # start Postgres
+pnpm install
+pnpm db:push                  # create schema
+pnpm db:seed                  # users + ~50 KYC cases + 40 refunds + 8 flags
+pnpm dev                      # http://localhost:3000
+```
+
+Demo logins (seeded):
+
+| Email | Password | Role |
+|---|---|---|
+| admin@demo.dev | admin123 | admin |
+| reviewer@demo.dev | reviewer123 | reviewer |
+| viewer@demo.dev | viewer123 | viewer |
+
+## Power Apps capability → how this repo replicates it
+
+| Power Apps capability | This repo |
+|---|---|
+| Dataverse (managed data store) | Postgres in Docker; schema as code in `packages/db` |
+| Power Fx formulas | TypeScript — server actions, zod validation |
+| Connectors | Plain REST/SDK clients in server actions (not needed in this prototype — see docs/key-decisions.md) |
+| Power Automate flows | API routes / server actions / cron jobs in the same repo |
+| Microsoft Entra ID auth | Auth.js (NextAuth) credentials provider; swap in any OIDC provider (incl. Entra ID) with config only |
+| Built-in role-based security | `requireRole("admin", "reviewer")` guards on every mutation |
+| Dataverse auditing | `platform/audit.ts` — single `audit_logs` table, every mutation records actor/action/entity/before/after |
+| Gallery + form controls | `platform/data-table.tsx` + `platform/form.ts` — generic, reusable, owned |
+| Per-user licensing | None. It's your code. |
+
+## Docs
+
+- [docs/key-decisions.md](docs/key-decisions.md) — scope rationale, tradeoffs, honest gaps
+- [docs/pitch-notes.md](docs/pitch-notes.md) — Power Apps capability/pricing summary and the Devin thesis
+- [docs/loom-script.md](docs/loom-script.md) — 5-minute demo video outline

@@ -1,0 +1,40 @@
+# Pitch notes: replacing Power Apps with owned code
+
+## What Power Apps actually is (the honest capability summary)
+
+Power Apps is genuinely good at some things:
+- **Fast CRUD UIs for non-engineers.** Canvas/model-driven apps over Dataverse, drag-and-drop, Power Fx formulas a business analyst can write.
+- **Dataverse.** Managed data store with auditing, row-level security, and compliance posture included.
+- **Connectors.** ~1,000+ prebuilt integrations (SharePoint, Dynamics, SAP, Salesforce, …) that make glue work trivial.
+- **Entra ID native.** SSO, groups, and security trimming come free inside a Microsoft tenant.
+- **Power Automate.** Workflow automation wired directly into the same ecosystem.
+
+Any honest replacement pitch has to concede these are real.
+
+## Pricing model (approximate, check current rates)
+
+- **Power Apps Premium: ~$20/user/month** — required for Dataverse and custom connectors.
+- Premium connectors (many enterprise systems) are gated behind that tier.
+- Power Automate licensing is separate per-user/per-flow.
+- For 60 engineers + reviewers/ops staff who touch the apps, licensing compounds linearly with headcount — every new hire who needs access is another seat, forever.
+
+## Where Power Apps is weak for a 60-engineer team
+
+1. **Power Fx is a dead-end skill.** Nobody hires for it, nobody wants to learn it, and nothing transfers to or from mainstream software.
+2. **Delegation limits.** Power Fx queries silently delegate poorly at scale — rows get processed client-side past data limits, and apps degrade in ways that are hard to diagnose.
+3. **Version control is a binary blob.** Apps export as opaque `.msapp` files. No meaningful diffs, no real code review, no blame, no revert. (The newer source-code unpacking helps marginally and is still painful.)
+4. **Testing culture is absent.** No unit tests, no CI in the normal sense; regression protection is manual clicking.
+5. **Lock-in.** The apps, the data model, and the workflow logic all live in Microsoft's runtime. Leaving means rebuilding — which is precisely what this prototype demonstrates is cheap.
+6. **Licensing scales with people, not value.** Cost grows linearly with headcount regardless of how small each app is.
+
+## The Devin thesis
+
+- **Real code is reviewable, testable, owned.** Every screen in this repo is TypeScript a working engineer can read, diff, test, and revert. The schema is a file, not a service dependency.
+- **Devin collapses the build cost.** This entire prototype — platform plus three apps — was built by parallel Devin sessions in one afternoon-equivalent of effort. The historical argument for Power Apps ("we can't afford engineering time for internal tools") weakens every quarter.
+- **Marginal cost per new app approaches zero.** The platform layer is built once. Apps 4 through 13 are a schema file, a route, and a table component — the refunds and flags apps here are the proof, each a fraction of the KYC app's effort.
+- **Cost structure inverts.** Instead of ~$20/user/month forever, you pay for compute you already have and Devin time when you want a change. Ownership replaces rent.
+- **The concession is real but bounded.** Citizen-dev accessibility, connector breadth, and managed compliance are Power Apps' genuine moats. For an engineering-led org whose apps are internal CRUD+workflow tools, those moats are narrower than the license bill.
+
+## Recommendation framing
+
+Build if: internal tools serve engineers/ops, integrations are few and stable, and ownership/testability matter. Buy if: the apps are maintained by non-technical business units, sit on dozens of connectors, or live under compliance requirements the team can't staff for.
