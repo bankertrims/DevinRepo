@@ -1,6 +1,7 @@
 import { desc } from "drizzle-orm";
 import { db, refunds } from "@repo/db";
 import { CircleDollarSign, Hourglass, Inbox, Timer } from "lucide-react";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import {
@@ -51,6 +52,7 @@ function StatCard({
 
 export default async function RefundsPage() {
   const session = await getSession();
+  if (!session?.user) redirect("/signin");
   const canAct =
     session?.user.role === "admin" || session?.user.role === "reviewer";
 
