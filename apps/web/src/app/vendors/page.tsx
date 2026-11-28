@@ -1,5 +1,5 @@
-import { desc } from "drizzle-orm";
-import { db, vendors } from "@repo/db";
+import { and, desc, eq, gte } from "drizzle-orm";
+import { db, auditLogs, vendors } from "@repo/db";
 import { BadgeCheck, Building2, Hourglass, Inbox } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -54,13 +54,20 @@ export default async function VendorsPage() {
 
   const pendingCount = all.filter((v) => v.status === "pending").length;
 
+  // Approval dates come from the audit trail, not updatedAt: adding a note
+  // bumps updatedAt too, which would recount an older approval this month.
   const now = new Date();
-  const approvedThisMonth = all.filter(
-    (v) =>
-      v.status === "approved" &&
-      v.updatedAt.getMonth() === now.getMonth() &&
-      v.updatedAt.getFullYear() === now.getFullYear(),
-  ).length;
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthApprovals = await db
+    .select({ entityId: auditLogs.entityId })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.action, "vendor.approved"),
+        gte(auditLogs.createdAt, monthStart),
+      ),
+    );
+  const approvedThisMonth = new Set(monthApprovals.map((r) => r.entityId)).size;
   const approvedTotal = all.filter((v) => v.status === "approved").length;
 
   const categoryCounts = { software: 0, services: 0, hardware: 0 };
