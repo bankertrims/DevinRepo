@@ -10,7 +10,7 @@ Target: 5 minutes. Tone: honest, not salesy. Audience: eng leadership deciding b
 - Sign in as reviewer@demo.dev → land on `/kyc`.
 - Filter the queue by status=pending, risk tier=high. Point out: sorting, filtering, pagination are one shared component — every app gets them free.
 - Open a case. Show docs, risk tier, notes.
-- Approve it with a note, reassign it to another reviewer.
+- Assign it to yourself, add a note, approve it. (Only the assignee or an admin can decide a case; only admins reassign or decide escalated cases.)
 - Scroll the case's audit timeline: every action stamped who/when/what with before→after values.
 - Jump to `/flags`, toggle a flag, show the change appear in the history view: "the audit trail isn't a compliance afterthought — it's a product feature."
 - Flash `/refunds` briefly: stat cards, approve one pending refund. "This whole app was a thin slice on the platform — that's the point."
