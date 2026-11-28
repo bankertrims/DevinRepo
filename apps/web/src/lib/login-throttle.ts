@@ -1,7 +1,7 @@
 // In-memory failed-login limiter. Single-process only; swap the Map for a
 // shared store (e.g. Redis/Postgres) if the console runs on multiple instances.
 
-type Entry = { failures: number; windowStart: number; lockedUntil: number; lockouts: number };
+type Entry = { failures: number; windowStart: number; lastFailure: number; lockedUntil: number; lockouts: number };
 
 const WINDOW_MS = 60_000;
 const EMAIL_MAX_FAILURES = 5;
@@ -27,16 +27,16 @@ function current(e: Entry, now: number) {
   return e;
 }
 
-// Makes room for a new entry without ever dropping an active lockout:
-// expired/idle entries go first, then the oldest unlocked ones.
-function makeRoom(now: number): boolean {
+// Makes room for a new entry without ever dropping an active lockout or a key
+// in `keep`: expired/idle entries go first, then the oldest unlocked ones.
+function makeRoom(now: number, keep: string[]): boolean {
   if (entries.size < MAX_ENTRIES) return true;
   entries.forEach((e, key) => {
     if (e.lockedUntil <= now && now - e.windowStart > WINDOW_MS) entries.delete(key);
   });
   if (entries.size < MAX_ENTRIES) return true;
   for (const [key, e] of Array.from(entries)) {
-    if (e.lockedUntil <= now) {
+    if (e.lockedUntil <= now && !keep.includes(key)) {
       entries.delete(key);
       return true;
     }
@@ -50,10 +50,11 @@ function isLocked(key: string, now: number) {
   if (!e) return false;
   if (e.lockedUntil > now) return true;
   if (current(e, now).failures < limitFor(key)) return false;
-  e.lockedUntil = now + Math.min(BASE_LOCKOUT_MS * 2 ** e.lockouts, MAX_LOCKOUT_MS);
+  // The lockout runs from the failure that spent the budget, not from this retry.
+  e.lockedUntil = e.lastFailure + Math.min(BASE_LOCKOUT_MS * 2 ** e.lockouts, MAX_LOCKOUT_MS);
   e.lockouts += 1;
   e.failures = 0;
-  return true;
+  return e.lockedUntil > now;
 }
 
 function keys(email: string, ip: string | null) {
@@ -73,11 +74,15 @@ export function beginLoginAttempt(email: string, ip: string | null): boolean {
   if (ks.some((k) => isLocked(k, now))) return false;
   for (const k of ks) {
     if (!entries.has(k)) {
-      if (!makeRoom(now)) return false;
-      entries.set(k, { failures: 0, windowStart: now, lockedUntil: 0, lockouts: 0 });
+      if (!makeRoom(now, ks)) return false;
+      entries.set(k, { failures: 0, windowStart: now, lastFailure: now, lockedUntil: 0, lockouts: 0 });
     }
   }
-  ks.forEach((k) => (current(entries.get(k)!, now).failures += 1));
+  for (const k of ks) {
+    const e = current(entries.get(k)!, now);
+    e.failures += 1;
+    e.lastFailure = now;
+  }
   return true;
 }
 
