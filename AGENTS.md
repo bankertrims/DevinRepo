@@ -18,12 +18,14 @@ cp .env.example apps/web/.env.local   # required — provides DATABASE_URL; NEXT
 sed -i.bak "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" apps/web/.env.local && rm apps/web/.env.local.bak   # required — app refuses to start with a missing/weak/example secret
 docker compose up -d                  # Postgres 16 on 127.0.0.1:5432
 pnpm install
-pnpm db:push && pnpm db:seed          # deterministic seed (PRNG seed=42)
+pnpm db:push && pnpm db:seed          # deterministic seed (PRNG seed=42); local DB only
 pnpm dev                              # Next.js on :3000
 pnpm build                            # must pass before opening a PR
 ```
 
 Demo logins: admin@demo.dev/admin123, reviewer@demo.dev/reviewer123, reviewer2@demo.dev/reviewer123, viewer@demo.dev/viewer123.
+
+The demo seed wipes every table (incl. `audit_logs`) inside one transaction and refuses to run when `NODE_ENV=production` or when the `DATABASE_URL` host is not localhost/127.0.0.1 (override: `ALLOW_DEMO_SEED=1`). Do not weaken this guard. `packages/db` throws if `DATABASE_URL` is unset (the seed/provision scripts load `apps/web/.env.local`). Real environments get their first admin from `pnpm db:create-admin --email <email> [--name <name>]`, which prints a random one-time password; never hardcode passwords.
 
 Environment gotchas (verified):
 

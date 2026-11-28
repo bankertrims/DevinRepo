@@ -8,7 +8,8 @@
   },
   "scripts": {
     "push": "drizzle-kit push",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx --env-file-if-exists=../../apps/web/.env.local src/seed.ts",
+    "create-admin": "tsx --env-file-if-exists=../../apps/web/.env.local src/create-admin.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

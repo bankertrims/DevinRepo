@@ -47,11 +47,19 @@ sed -i.bak "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" a
 docker compose up -d                  # start Postgres
 pnpm install
 pnpm db:push                          # create schema
-pnpm db:seed                          # users + ~50 KYC cases + 40 refunds + 8 flags
+pnpm db:seed                          # local only: wipes all tables, then users + ~50 KYC cases + 40 refunds + 8 flags
 pnpm dev                              # http://localhost:3000
 ```
 
-Demo logins (seeded):
+`pnpm db:seed` reads `DATABASE_URL` from `apps/web/.env.local` (or the environment). It refuses to run when `NODE_ENV=production`, and when the database host is not `localhost`/`127.0.0.1` unless `ALLOW_DEMO_SEED=1` is set. The whole wipe + insert runs in one transaction.
+
+For a real (non-demo) environment, skip the seed and provision the first admin instead. It prints a random one-time password:
+
+```bash
+DATABASE_URL=postgres://... pnpm db:create-admin --email ops@example.com --name "Ops Admin"
+```
+
+Demo logins (seeded, local dev only; the sign-in page lists them only outside production builds):
 
 | Email | Password | Role |
 |---|---|---|

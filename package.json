@@ -5,7 +5,8 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "db:push": "pnpm --filter @repo/db push",
-    "db:seed": "pnpm --filter @repo/db seed"
+    "db:seed": "pnpm --filter @repo/db seed",
+    "db:create-admin": "pnpm --filter @repo/db create-admin"
   },
   "devDependencies": {},
   "pnpm": {
