@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { db, users } from "@repo/db";
 import { eq } from "drizzle-orm";
 import { getNextAuthSecret } from "./auth-secret";
+import { beginLoginAttempt, clientIp, DUMMY_PASSWORD_HASH, loginSucceeded } from "./login-throttle";
 
 export type Role = "admin" | "reviewer" | "viewer";
 
@@ -31,14 +32,18 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials.password) return null;
+        const email = credentials.email.toLowerCase().trim();
+        const ip = clientIp(req?.headers);
+        if (!beginLoginAttempt(email, ip)) return null;
         const user = await db.query.users.findFirst({
-          where: eq(users.email, credentials.email.toLowerCase().trim()),
+          where: eq(users.email, email),
         });
-        if (!user) return null;
-        const ok = bcrypt.compareSync(credentials.password, user.passwordHash);
-        if (!ok) return null;
+        // Always hash, even for unknown emails, so timing does not reveal which accounts exist.
+        const ok = await bcrypt.compare(credentials.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+        if (!user || !ok) return null;
+        loginSucceeded(email, ip);
         return {
           id: user.id,
           email: user.email,
