@@ -1,0 +1,66 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { db, featureFlags } from "@repo/db";
+import { requireRole } from "@/lib/auth";
+import { auditedMutation } from "@/platform/audit";
+
+async function loadFlag(id: string) {
+  const flag = await db.query.featureFlags.findFirst({
+    where: eq(featureFlags.id, id),
+  });
+  if (!flag) throw new Error("Feature flag not found");
+  return flag;
+}
+
+export async function toggleFlag(formData: FormData) {
+  await requireRole("admin");
+  const flag = await loadFlag(String(formData.get("id") ?? ""));
+
+  await auditedMutation({
+    action: "feature_flag.toggled",
+    entity: "feature_flag",
+    entityId: flag.id,
+    before: { enabled: flag.enabled },
+    mutate: async () => {
+      await db
+        .update(featureFlags)
+        .set({ enabled: !flag.enabled, updatedAt: new Date() })
+        .where(eq(featureFlags.id, flag.id));
+      return !flag.enabled;
+    },
+    describeAfter: (enabled) => ({ enabled }),
+  });
+
+  revalidatePath("/flags");
+  revalidatePath(`/flags/${flag.key}`);
+}
+
+export async function updateRollout(formData: FormData) {
+  await requireRole("admin");
+  const pct = Number(formData.get("rolloutPct"));
+  if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
+    throw new Error("Rollout % must be a whole number between 0 and 100");
+  }
+  const flag = await loadFlag(String(formData.get("id") ?? ""));
+  if (pct === flag.rolloutPct) return;
+
+  await auditedMutation({
+    action: "feature_flag.rollout_updated",
+    entity: "feature_flag",
+    entityId: flag.id,
+    before: { rolloutPct: flag.rolloutPct },
+    mutate: async () => {
+      await db
+        .update(featureFlags)
+        .set({ rolloutPct: pct, updatedAt: new Date() })
+        .where(eq(featureFlags.id, flag.id));
+      return pct;
+    },
+    describeAfter: (rolloutPct) => ({ rolloutPct }),
+  });
+
+  revalidatePath("/flags");
+  revalidatePath(`/flags/${flag.key}`);
+}
