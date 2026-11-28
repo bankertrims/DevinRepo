@@ -135,7 +135,15 @@ test("admin retires an assigned asset — audit shows cleared assignee", async (
   await client2.end();
 });
 
-test("viewer has no action controls and a crafted POST is rejected server-side", async ({ page, browser }) => {
+test("viewer has no action controls on the inventory table", async ({ page }) => {
+  // Unconditional: role gating must hold regardless of inventory contents.
+  await signIn(page, USERS.viewer.email, USERS.viewer.password);
+  await page.goto("/assets");
+  await expect(page.getByRole("button", { name: /^assign$/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^retire$/i })).toHaveCount(0);
+});
+
+test("a crafted POST replaying a captured action is rejected server-side", async ({ page, browser }) => {
   const client = sql();
   // SSR HTML renders only the first table page (15 newest rows), so the
   // target must come from that window for its form to appear in the markup.
@@ -174,13 +182,8 @@ test("viewer has no action controls and a crafted POST is rejected server-side",
   }
   if (!fields) throw new Error("Retire form for the target asset not found in SSR HTML");
 
-  // Viewer never sees the controls.
-  await signIn(page, USERS.viewer.email, USERS.viewer.password);
-  await page.goto("/assets");
-  await expect(page.getByRole("button", { name: /^assign$/i })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^retire$/i })).toHaveCount(0);
-
   // Replaying the captured action as the viewer must fail server-side.
+  await signIn(page, USERS.viewer.email, USERS.viewer.password);
   const rejected = await page.request.post("/assets", { multipart: fields });
   expect(rejected.status()).toBeGreaterThanOrEqual(400);
   const client2 = sql();
