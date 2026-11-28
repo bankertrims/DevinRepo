@@ -51,7 +51,7 @@ Environment gotchas (verified):
 - Shared files (`src/platform/*`, `packages/db/src/schema/*`, `nav.tsx`, `layout.tsx`, seed) are cross-cutting: changes there affect all three apps — keep them generic and coordinate carefully.
 - `pnpm build` must pass; run pre-commit hooks if present.
 - Branches: integration branch is `prototype`; open PRs against `prototype` unless told otherwise. Never force-push; never merge without explicit instruction.
-- This prototype intentionally omits: a committed automated test suite, connector breadth, and citizen-dev affordances (documented in docs/key-decisions.md). Don't "fix" these silently — they are scoped decisions.
+- A lightweight Playwright e2e suite is committed in `apps/web/e2e` (`cd apps/web && npx playwright test`; needs the dev server and a seeded DB); new apps are expected to extend it. The prototype intentionally omits: connector breadth and citizen-dev affordances (documented in docs/key-decisions.md). Don't "fix" those omissions silently — they are scoped decisions.
 
 ## Verification expectations
 
