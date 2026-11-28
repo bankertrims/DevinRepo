@@ -25,8 +25,8 @@ export async function toggleFlag(formData: FormData) {
     entity: "feature_flag",
     entityId: flag.id,
     before: { enabled: flag.enabled },
-    mutate: async () => {
-      await db
+    mutate: async (tx) => {
+      await tx
         .update(featureFlags)
         .set({ enabled: desired, updatedAt: new Date() })
         .where(eq(featureFlags.id, flag.id));
@@ -57,8 +57,8 @@ export async function updateRollout(formData: FormData) {
     entity: "feature_flag",
     entityId: flag.id,
     before: { rolloutPct: flag.rolloutPct },
-    mutate: async () => {
-      await db
+    mutate: async (tx) => {
+      await tx
         .update(featureFlags)
         .set({ rolloutPct: pct, updatedAt: new Date() })
         .where(eq(featureFlags.id, flag.id));

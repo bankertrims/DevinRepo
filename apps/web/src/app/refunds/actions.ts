@@ -20,10 +20,10 @@ async function processRefund(id: string, status: "approved" | "denied") {
     entity: "refund",
     entityId: id,
     before: { status: existing.status },
-    mutate: async () => {
+    mutate: async (tx) => {
       // Conditional update: only one concurrent decision can win the row;
       // the loser updates 0 rows and no audit entry is written for it.
-      const updated = await db
+      const updated = await tx
         .update(refunds)
         .set({ status, processedAt: now, updatedAt: now })
         .where(and(eq(refunds.id, id), eq(refunds.status, "pending")))

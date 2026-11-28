@@ -14,8 +14,8 @@ export type FormState = {
  */
 export function createFormAction<S extends z.ZodTypeAny>(
   schema: S,
-  handler: (data: z.infer<S>) => Promise<void>,
-  auditOpts?: {
+  handler: (data: z.infer<S>, tx: import("./audit").AuditTx) => Promise<void>,
+  auditOpts: {
     action: string;
     entity: string;
     entityId?: (data: z.infer<S>) => string | null;
@@ -35,17 +35,13 @@ export function createFormAction<S extends z.ZodTypeAny>(
       return { ok: false, error: "Validation failed", fieldErrors };
     }
     try {
-      if (auditOpts) {
-        await auditedMutation({
-          action: auditOpts.action,
-          entity: auditOpts.entity,
-          entityId: auditOpts.entityId?.(parsed.data) ?? null,
-          mutate: () => handler(parsed.data),
-          describeAfter: () => parsed.data as Record<string, unknown>,
-        });
-      } else {
-        await handler(parsed.data);
-      }
+      await auditedMutation({
+        action: auditOpts.action,
+        entity: auditOpts.entity,
+        entityId: auditOpts.entityId?.(parsed.data) ?? null,
+        mutate: (tx) => handler(parsed.data, tx),
+        describeAfter: () => parsed.data as Record<string, unknown>,
+      });
       return { ok: true };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "Unknown error" };

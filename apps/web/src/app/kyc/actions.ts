@@ -48,8 +48,8 @@ export async function setCaseStatus(
       entity: "kyc_case",
       entityId: caseId,
       before: { status: kase.status },
-      mutate: () =>
-        db
+      mutate: (tx) =>
+        tx
           .update(kycCases)
           .set({ status: decision, updatedAt: new Date() })
           .where(eq(kycCases.id, caseId)),
@@ -81,8 +81,8 @@ export async function addCaseNote(
       entity: "kyc_case",
       entityId: caseId,
       // append in SQL so concurrent notes never overwrite each other
-      mutate: () =>
-        db
+      mutate: (tx) =>
+        tx
           .update(kycCases)
           .set({
             notes: sql`case when ${kycCases.notes} is null then ${line} else ${kycCases.notes} || chr(10) || ${line} end`,
@@ -121,8 +121,8 @@ export async function assignReviewer(
       entity: "kyc_case",
       entityId: caseId,
       before: { assignedReviewerId: kase.assignedReviewerId },
-      mutate: () =>
-        db
+      mutate: (tx) =>
+        tx
           .update(kycCases)
           .set({ assignedReviewerId: reviewerId, updatedAt: new Date() })
           .where(eq(kycCases.id, caseId)),

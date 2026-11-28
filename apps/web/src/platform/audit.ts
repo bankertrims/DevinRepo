@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth";
 
 type Json = Record<string, unknown> | unknown[] | null;
 
+export type AuditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /**
  * Platform audit layer — mirrors Power Apps' built-in Dataverse auditing.
  * Every mutation in every app funnels through `audit()` so there is a single
@@ -32,8 +34,9 @@ export async function audit(entry: {
 
 /**
  * Wrap a mutation so the audit record is written atomically with the change:
- * loads nothing itself — callers pass the before snapshot — but guarantees the
- * acting user, timestamp, action and entity are always captured identically.
+ * both run in ONE Postgres transaction, so a mutation can never land without
+ * its audit row (and vice versa). `mutate` receives the transaction handle —
+ * all writes inside it must use `tx`, not the global `db`.
  */
 export async function auditedMutation<T>(opts: {
   action: string;
@@ -41,20 +44,22 @@ export async function auditedMutation<T>(opts: {
   entityId?: string | null;
   before?: Json;
   metadata?: Json;
-  mutate: () => Promise<T>;
+  mutate: (tx: AuditTx) => Promise<T>;
   describeAfter?: (result: T) => Json;
 }): Promise<T> {
   const user = await requireUser();
-  const result = await opts.mutate();
-  await audit({
-    actorId: user.id,
-    actorEmail: user.email,
-    action: opts.action,
-    entity: opts.entity,
-    entityId: opts.entityId ?? null,
-    before: opts.before ?? null,
-    after: opts.describeAfter ? opts.describeAfter(result) : null,
-    metadata: opts.metadata ?? null,
+  return db.transaction(async (tx) => {
+    const result = await opts.mutate(tx);
+    await tx.insert(auditLogs).values({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: opts.action,
+      entity: opts.entity,
+      entityId: opts.entityId ?? null,
+      before: opts.before ?? null,
+      after: opts.describeAfter ? opts.describeAfter(result) : null,
+      metadata: opts.metadata ?? null,
+    });
+    return result;
   });
-  return result;
 }
