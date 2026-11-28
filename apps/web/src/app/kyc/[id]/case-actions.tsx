@@ -46,14 +46,33 @@ export function CaseActions({
   status,
   reviewers,
   assignedReviewerId,
+  role,
+  userId,
 }: {
   caseId: string;
   status: "pending" | "approved" | "rejected" | "escalated";
   reviewers: Reviewer[];
   assignedReviewerId: string | null;
+  role: "admin" | "reviewer" | "viewer";
+  userId: string;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Mirrors ../actions.ts TRANSITIONS: pending → any decision; escalated →
+  // approve/reject is admin-only; approved/rejected are final. Decisions are
+  // additionally limited to the assignee or an admin.
+  const isAdmin = role === "admin";
+  const canDecide = isAdmin || assignedReviewerId === userId;
+  const availableDecisions =
+    !canDecide || status === "approved" || status === "rejected"
+      ? []
+      : DECISIONS.filter((d) =>
+          status === "escalated" ? isAdmin && d.key !== "escalated" : true,
+        );
+  // Admins reassign freely; reviewers can only claim unassigned cases for
+  // themselves, so they get a claim button instead of the picker.
+  const reviewerCanClaim = role === "reviewer" && assignedReviewerId === null;
 
   async function run(key: string, fn: () => Promise<FormState>) {
     if (busy) return;
@@ -71,60 +90,72 @@ export function CaseActions({
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Decision
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {DECISIONS.map((d) => {
-            const active = status === d.key;
-            const Icon = d.icon;
-            return (
-              <Button
-                key={d.key}
-                disabled={busy !== null || active}
-                onClick={() => run(d.key, () => setCaseStatus(caseId, d.key))}
-                className={cn(
-                  "shadow-sm transition-all hover:-translate-y-px hover:shadow",
-                  active
-                    ? "border border-input bg-muted text-muted-foreground"
-                    : d.className,
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {busy === d.key ? `${d.label.slice(0, -1)}ing…` : d.label}
-                {active && " ✓"}
-              </Button>
-            );
-          })}
+      {availableDecisions.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Decision
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {availableDecisions.map((d) => {
+              const Icon = d.icon;
+              return (
+                <Button
+                  key={d.key}
+                  disabled={busy !== null}
+                  onClick={() => run(d.key, () => setCaseStatus(caseId, d.key))}
+                  className={cn(
+                    "shadow-sm transition-all hover:-translate-y-px hover:shadow",
+                    d.className,
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {busy === d.key ? `${d.label.slice(0, -1)}ing…` : d.label}
+                </Button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div>
-        <label
-          className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-          htmlFor="assignee"
-        >
-          <UserPlus className="h-3.5 w-3.5" />
-          Assigned reviewer
-        </label>
-        <select
-          id="assignee"
-          className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
-          value={assignedReviewerId ?? ""}
+      {isAdmin && (
+        <div>
+          <label
+            className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            htmlFor="assignee"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Assigned reviewer
+          </label>
+          <select
+            id="assignee"
+            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+            value={assignedReviewerId ?? ""}
+            disabled={busy !== null}
+            onChange={(e) =>
+              run("assign", () => assignReviewer(caseId, e.target.value || null))
+            }
+          >
+            <option value="">Unassigned</option>
+            {reviewers.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {reviewerCanClaim && (
+        <Button
           disabled={busy !== null}
-          onChange={(e) =>
-            run("assign", () => assignReviewer(caseId, e.target.value || null))
-          }
+          onClick={() => run("assign", () => assignReviewer(caseId, userId))}
+          variant="outline"
+          className="shadow-sm transition-all hover:-translate-y-px hover:shadow"
         >
-          <option value="">Unassigned</option>
-          {reviewers.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          <UserPlus className="h-4 w-4" />
+          {busy === "assign" ? "Claiming…" : "Claim this case"}
+        </Button>
+      )}
 
       {error && (
         <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700">

@@ -164,7 +164,16 @@ export default async function KycCaseDetailPage({
     ? (kase.submittedDocs as string[])
     : [];
   const notes = parseNotes(kase.notes);
-  const canAct = session.user.role === "admin" || session.user.role === "reviewer";
+  const isAdmin = session.user.role === "admin";
+  const isAssignee = kase.assignedReviewerId === session.user.id;
+  // Mirrors the server-side rules in ../actions.ts: decisions and notes are
+  // limited to the assigned reviewer or an admin; reviewers can only claim
+  // unassigned cases.
+  const canActOnCase = isAdmin || isAssignee;
+  const reviewerCanClaim =
+    session.user.role === "reviewer" && kase.assignedReviewerId === null;
+  const caseOpen = kase.status === "pending" || kase.status === "escalated";
+  const showActions = isAdmin || reviewerCanClaim || (isAssignee && caseOpen);
 
   return (
     <div>
@@ -267,7 +276,7 @@ export default async function KycCaseDetailPage({
 
         {/* right: actions, notes, audit trail */}
         <div className="space-y-6 lg:col-span-3">
-          {canAct && (
+          {showActions && (
             <Card className="shadow-sm">
               <CardHeader>
                 <SectionTitle icon={ShieldCheck}>Review actions</SectionTitle>
@@ -278,6 +287,8 @@ export default async function KycCaseDetailPage({
                   status={kase.status}
                   reviewers={reviewers}
                   assignedReviewerId={kase.assignedReviewerId}
+                  role={session.user.role}
+                  userId={session.user.id}
                 />
               </CardContent>
             </Card>
@@ -292,7 +303,7 @@ export default async function KycCaseDetailPage({
             <CardContent className="space-y-3">
               {notes.length === 0 ? (
                 <EmptyState>
-                  No notes yet{canAct ? " — add the first one below." : "."}
+                  No notes yet{canActOnCase ? " — add the first one below." : "."}
                 </EmptyState>
               ) : (
                 <ul className="space-y-2.5">
@@ -312,7 +323,7 @@ export default async function KycCaseDetailPage({
                   ))}
                 </ul>
               )}
-              {canAct && <NoteForm caseId={kase.id} />}
+              {canActOnCase && <NoteForm caseId={kase.id} />}
             </CardContent>
           </Card>
 
