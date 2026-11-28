@@ -90,6 +90,7 @@ export default async function FlagsPage() {
                       max={100}
                       step={1}
                       defaultValue={flag.rolloutPct}
+                      required
                       className="w-20"
                       aria-label={`Rollout percentage for ${flag.key}`}
                     />
