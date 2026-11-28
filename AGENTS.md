@@ -1,0 +1,55 @@
+# AGENTS.md — instructions for AI coding agents (Devin / SWE) working in this repo
+
+This file is the operating contract for any agent session in this repository. Read it fully before making changes. It exists so that generated changes stay consistent, safe, and reviewable.
+
+## What this repo is
+
+Ops Console — a prototype proving a 60-engineer team can replace Microsoft Power Apps with owned, generated code. pnpm-workspaces monorepo:
+
+- `apps/web` — Next.js 14 (app router) + TypeScript + Tailwind (shadcn-style ui). All three apps live here as route groups: `/kyc` (review queue, the deep/polished app), `/refunds` (dashboard), `/flags` (feature-flag admin), `/audit` (global audit log viewer), `/signin`.
+- `packages/db` — Drizzle ORM schema (`src/schema/index.ts`), postgres.js client, seed script (`src/seed.ts`). Single shared Postgres database.
+- `apps/web/src/platform` — the platform layer. This is the heart of the demo: `audit.ts` (auditedMutation), `data-table.tsx` (generic table), `form.ts` (form scaffold). Treat it as shared infrastructure.
+- `docs/` — key-decisions.md, pitch-notes.md, loom-script.md. Keep them accurate when behavior changes.
+
+## Setup and commands
+
+```bash
+cp .env.example apps/web/.env.local   # required — provides DATABASE_URL and NEXTAUTH_SECRET
+docker compose up -d                  # Postgres 16 on 127.0.0.1:5432
+pnpm install
+pnpm db:push && pnpm db:seed          # deterministic seed (PRNG seed=42)
+pnpm dev                              # Next.js on :3000
+pnpm build                            # must pass before opening a PR
+```
+
+Demo logins: admin@demo.dev/admin123, reviewer@demo.dev/reviewer123, reviewer2@demo.dev/reviewer123, viewer@demo.dev/viewer123.
+
+Environment gotchas (verified):
+
+- Use Node 22 (`/usr/local/bin/node`) and the globally installed pnpm 9. Interactive shells may load nvm Node 24 + a newer pnpm whose minimum-release-age policy breaks installs and can corrupt `node_modules`. Run builds/dev in non-interactive shells or with `PATH=/usr/local/bin:$PATH`.
+- `caniuse-lite` and `cross-spawn` are pinned in root `package.json` `pnpm.overrides` because the org's pnpm minimum-release-age policy rejects freshly published versions. Do not remove these overrides; if a new transitive dep is rejected, add an override rather than bypassing the policy.
+- If routes 404 after dependency changes, the `.next` cache is stale: stop the dev server, `rm -rf apps/web/.next`, restart.
+
+## Safety invariants — never violate these
+
+1. **Every mutation is audited and role-guarded.** Any server action or route that inserts/updates/deletes MUST:
+   - run inside `auditedMutation()` (or `createFormAction()` with audit options) so the `audit_logs` row is written atomically in the same Postgres transaction as the mutation, and
+   - call `requireRole(...)`/`requireUser()` before any write.
+   Never write directly with drizzle outside this path. Never use the standalone `audit()` logger for user-triggered mutations (it is non-transactional; it exists for system/read-only events). Read-only queries are exempt.
+2. **Read `before` inside the transaction.** Use `readBefore(tx)`, not a pre-transaction query, so audit diffs are correct under concurrency.
+3. **RBAC is server-side.** Roles: admin > reviewer > viewer. Viewer is read-only everywhere. Hiding UI controls is never sufficient — enforcement belongs in the server action/route. Crafted requests must fail server-side.
+4. **Secrets stay out of the repo.** Never commit `.env.local`, credentials, or tokens. `.env.example` holds placeholders only.
+5. **Postgres binds localhost only** in docker-compose (`127.0.0.1:5432`). Do not expose it on other interfaces.
+6. **Seeded data is synthetic demo data.** Keep it deterministic; do not add real PII anywhere.
+
+## Working agreements
+
+- Minimal, focused edits; follow existing conventions (server actions in `actions.ts` next to the route, `revalidatePath` after mutations, zod validation at the boundary).
+- Shared files (`src/platform/*`, `packages/db/src/schema/*`, `nav.tsx`, `layout.tsx`, seed) are cross-cutting: changes there affect all three apps — keep them generic and coordinate carefully.
+- `pnpm build` must pass; run pre-commit hooks if present.
+- Branches: integration branch is `prototype`; open PRs against `prototype` unless told otherwise. Never force-push; never merge without explicit instruction.
+- This prototype intentionally omits: a committed automated test suite, connector breadth, and citizen-dev affordances (documented in docs/key-decisions.md). Don't "fix" these silently — they are scoped decisions.
+
+## Verification expectations
+
+Before finishing any change: build passes, affected routes return 200, and at least one audited mutation is exercised end-to-end with its `audit_logs` row verified (actor, action, before→after correct). For UI changes, check both an admin and a non-privileged role.
