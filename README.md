@@ -41,11 +41,12 @@ Browser ──▶ Next.js app router ──▶ server actions ──▶ auditedM
 ## Run it
 
 ```bash
-docker compose up -d          # start Postgres
+cp .env.example apps/web/.env.local   # DATABASE_URL + NEXTAUTH_SECRET (required)
+docker compose up -d                  # start Postgres
 pnpm install
-pnpm db:push                  # create schema
-pnpm db:seed                  # users + ~50 KYC cases + 40 refunds + 8 flags
-pnpm dev                      # http://localhost:3000
+pnpm db:push                          # create schema
+pnpm db:seed                          # users + ~50 KYC cases + 40 refunds + 8 flags
+pnpm dev                              # http://localhost:3000
 ```
 
 Demo logins (seeded):
