@@ -8,7 +8,7 @@ const EMAIL_MAX_FAILURES = 5;
 const IP_MAX_FAILURES = 20;
 const BASE_LOCKOUT_MS = 60_000;
 const MAX_LOCKOUT_MS = 15 * 60_000;
-const MAX_ENTRIES = 10_000;
+const MAX_ENTRIES = 50_000;
 
 // bcrypt (cost 10, same as seeded hashes) of a random value nobody knows.
 export const DUMMY_PASSWORD_HASH = "$2a$10$dY4q4FKCxOD62vnJW7Z.rOhzeh3PdQdMNCCVkefIv3IL.uq9dj/r6";
@@ -19,39 +19,41 @@ function limitFor(key: string) {
   return key.startsWith("ip:") ? IP_MAX_FAILURES : EMAIL_MAX_FAILURES;
 }
 
-function prune(now: number) {
-  if (entries.size < MAX_ENTRIES) return;
-  entries.forEach((e, key) => {
-    if (e.lockedUntil <= now && now - e.windowStart > WINDOW_MS) entries.delete(key);
-  });
-  // Still full after dropping stale entries: evict oldest (Map keeps insertion order).
-  const it = entries.keys();
-  while (entries.size >= MAX_ENTRIES) entries.delete(it.next().value as string);
-}
-
-function isLocked(key: string, now: number) {
-  const e = entries.get(key);
-  return !!e && e.lockedUntil > now;
-}
-
-function recordFailure(key: string, now: number) {
-  let e = entries.get(key);
-  if (!e) {
-    prune(now);
-    e = { failures: 0, windowStart: now, lockedUntil: 0, lockouts: 0 };
-    entries.set(key, e);
-  }
+function current(e: Entry, now: number) {
   if (now - e.windowStart > WINDOW_MS) {
     e.failures = 0;
     e.windowStart = now;
   }
-  e.failures += 1;
-  if (e.failures >= limitFor(key)) {
-    e.lockedUntil = now + Math.min(BASE_LOCKOUT_MS * 2 ** e.lockouts, MAX_LOCKOUT_MS);
-    e.lockouts += 1;
-    e.failures = 0;
-    e.windowStart = now;
+  return e;
+}
+
+// Makes room for a new entry without ever dropping an active lockout:
+// expired/idle entries go first, then the oldest unlocked ones.
+function makeRoom(now: number): boolean {
+  if (entries.size < MAX_ENTRIES) return true;
+  entries.forEach((e, key) => {
+    if (e.lockedUntil <= now && now - e.windowStart > WINDOW_MS) entries.delete(key);
+  });
+  if (entries.size < MAX_ENTRIES) return true;
+  for (const [key, e] of Array.from(entries)) {
+    if (e.lockedUntil <= now) {
+      entries.delete(key);
+      return true;
+    }
   }
+  return false;
+}
+
+/** True if the key is locked; trips a lockout once the window's failure budget is spent. */
+function isLocked(key: string, now: number) {
+  const e = entries.get(key);
+  if (!e) return false;
+  if (e.lockedUntil > now) return true;
+  if (current(e, now).failures < limitFor(key)) return false;
+  e.lockedUntil = now + Math.min(BASE_LOCKOUT_MS * 2 ** e.lockouts, MAX_LOCKOUT_MS);
+  e.lockouts += 1;
+  e.failures = 0;
+  return true;
 }
 
 function keys(email: string, ip: string | null) {
@@ -60,20 +62,29 @@ function keys(email: string, ip: string | null) {
 
 /**
  * Call before any DB lookup or password check. Returns false if the email or
- * IP is locked out. Otherwise the attempt is counted as a failure up front, so
- * concurrent guesses cannot slip past the limit; call `loginSucceeded` to
- * clear the email's counter once the password matches.
+ * IP is locked out (or the limiter is saturated with active lockouts).
+ * Otherwise the attempt is counted as a failure up front, so concurrent
+ * guesses cannot slip past the limit; call `loginSucceeded` once the password
+ * matches to take it back.
  */
 export function beginLoginAttempt(email: string, ip: string | null): boolean {
   const now = Date.now();
   const ks = keys(email, ip);
   if (ks.some((k) => isLocked(k, now))) return false;
-  ks.forEach((k) => recordFailure(k, now));
+  for (const k of ks) {
+    if (!entries.has(k)) {
+      if (!makeRoom(now)) return false;
+      entries.set(k, { failures: 0, windowStart: now, lockedUntil: 0, lockouts: 0 });
+    }
+  }
+  ks.forEach((k) => (current(entries.get(k)!, now).failures += 1));
   return true;
 }
 
-export function loginSucceeded(email: string) {
+export function loginSucceeded(email: string, ip: string | null) {
   entries.delete(`email:${email}`);
+  const e = ip ? entries.get(`ip:${ip}`) : undefined;
+  if (e && e.failures > 0) e.failures -= 1;
 }
 
 export function clientIp(headers: unknown): string | null {

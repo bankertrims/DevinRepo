@@ -31,14 +31,15 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials, req) {
         if (!credentials?.email || !credentials.password) return null;
         const email = credentials.email.toLowerCase().trim();
-        if (!beginLoginAttempt(email, clientIp(req?.headers))) return null;
+        const ip = clientIp(req?.headers);
+        if (!beginLoginAttempt(email, ip)) return null;
         const user = await db.query.users.findFirst({
           where: eq(users.email, email),
         });
         // Always hash, even for unknown emails, so timing does not reveal which accounts exist.
         const ok = await bcrypt.compare(credentials.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
         if (!user || !ok) return null;
-        loginSucceeded(email);
+        loginSucceeded(email, ip);
         return {
           id: user.id,
           email: user.email,
