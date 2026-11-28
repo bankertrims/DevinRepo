@@ -33,20 +33,21 @@ export default async function KycQueuePage() {
   for (const c of cases) counts[c.status] += 1;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">KYC Review Queue</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            KYC Review Queue
+          </h1>
           <p className="text-sm text-muted-foreground">
-            {counts.pending} pending · {counts.escalated} escalated ·{" "}
-            {counts.approved} approved · {counts.rejected} rejected
+            Triage and disposition incoming identity-verification cases.
           </p>
         </div>
-        <span className="text-sm text-muted-foreground">
+        <span className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground shadow-sm">
           {cases.length} total cases
         </span>
       </div>
-      <QueueTable rows={rows} />
+      <QueueTable rows={rows} counts={counts} />
     </div>
   );
 }

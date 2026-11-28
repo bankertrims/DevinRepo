@@ -1,25 +1,34 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
+import {
+  ArrowLeft,
+  FileText,
+  History,
+  ShieldCheck,
+  StickyNote,
+  User,
+} from "lucide-react";
 import { db, auditLogs, kycCases, users } from "@repo/db";
 import { getSession } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { CaseActions, NoteForm } from "./case-actions";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_VARIANTS = {
-  pending: "warning",
-  approved: "success",
-  rejected: "destructive",
-  escalated: "default",
+const STATUS_BADGE = {
+  pending: "border-amber-500/30 bg-amber-500/15 text-amber-700",
+  approved: "border-emerald-500/30 bg-emerald-500/15 text-emerald-700",
+  rejected: "border-red-500/30 bg-red-500/15 text-red-700",
+  escalated: "border-orange-500/30 bg-orange-500/15 text-orange-700",
 } as const;
 
-const RISK_VARIANTS = {
-  low: "secondary",
-  medium: "warning",
-  high: "destructive",
+const RISK_BADGE = {
+  low: "border-slate-400/30 bg-slate-500/10 text-slate-600",
+  medium: "border-amber-500/30 bg-amber-500/15 text-amber-700",
+  high: "border-red-500/30 bg-red-500/15 text-red-700",
 } as const;
 
 const ACTION_LABELS: Record<string, string> = {
@@ -29,6 +38,15 @@ const ACTION_LABELS: Record<string, string> = {
   "kyc.case.escalated": "Case escalated",
   "kyc.case.note_added": "Note added",
   "kyc.case.assigned": "Reviewer assigned",
+};
+
+const ACTION_DOT: Record<string, string> = {
+  "kyc.case.created": "bg-slate-400",
+  "kyc.case.approved": "bg-emerald-500",
+  "kyc.case.rejected": "bg-red-500",
+  "kyc.case.escalated": "bg-orange-500",
+  "kyc.case.note_added": "bg-blue-500",
+  "kyc.case.assigned": "bg-violet-500",
 };
 
 const fmtDateTime = new Intl.DateTimeFormat("en-US", {
@@ -77,6 +95,45 @@ function auditDetail(
   return null;
 }
 
+function SectionTitle({
+  icon: Icon,
+  children,
+  hint,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <CardTitle className="flex items-center gap-2 text-base">
+        <Icon className="h-4 w-4 text-muted-foreground" />
+        {children}
+      </CardTitle>
+      {hint && (
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b py-2.5 text-sm last:border-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{children}</dd>
+    </div>
+  );
+}
+
 export default async function KycCaseDetailPage({
   params,
 }: {
@@ -110,97 +167,110 @@ export default async function KycCaseDetailPage({
   const canAct = session.user.role === "admin" || session.user.role === "reviewer";
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/kyc"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Back to queue
-      </Link>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">{kase.customerName}</h1>
-        <Badge variant={STATUS_VARIANTS[kase.status]} className="capitalize">
-          {kase.status}
-        </Badge>
-        <Badge variant={RISK_VARIANTS[kase.riskTier]} className="capitalize">
-          {kase.riskTier} risk
-        </Badge>
+    <div>
+      {/* sticky case header */}
+      <div className="sticky top-0 z-20 -mx-4 border-b bg-background/80 px-4 py-3 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href="/kyc"
+              aria-label="Back to queue"
+              className="rounded-full border bg-card p-1.5 shadow-sm transition-colors hover:bg-accent"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="truncate text-lg font-semibold tracking-tight">
+                  {kase.customerName}
+                </h1>
+                <Badge
+                  variant="outline"
+                  className={cn("capitalize", STATUS_BADGE[kase.status])}
+                >
+                  {kase.status}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className={cn("capitalize", RISK_BADGE[kase.riskTier])}
+                >
+                  {kase.riskTier} risk
+                </Badge>
+              </div>
+              <p className="truncate text-xs text-muted-foreground">
+                {kase.customerEmail} · case {kase.id.slice(0, 8)}
+              </p>
+            </div>
+          </div>
+          <div className="hidden text-right text-xs leading-5 text-muted-foreground sm:block">
+            <div>Created {fmtDateTime.format(kase.createdAt)}</div>
+            <div>Updated {fmtDateTime.format(kase.updatedAt)}</div>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6">
-          <Card>
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        {/* left: case facts */}
+        <div className="space-y-6 lg:col-span-2">
+          <Card className="shadow-sm transition-shadow hover:shadow">
             <CardHeader>
-              <CardTitle>Case details</CardTitle>
+              <SectionTitle icon={User}>Case details</SectionTitle>
             </CardHeader>
             <CardContent>
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Customer</dt>
-                  <dd className="text-right">{kase.customerName}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Email</dt>
-                  <dd className="text-right">{kase.customerEmail}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Status</dt>
-                  <dd className="capitalize">{kase.status}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Risk tier</dt>
-                  <dd className="capitalize">{kase.riskTier}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Assigned reviewer</dt>
-                  <dd>
-                    {kase.assignedReviewerId
-                      ? userNames.get(kase.assignedReviewerId) ?? "Unknown"
-                      : "Unassigned"}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Created</dt>
-                  <dd>{fmtDateTime.format(kase.createdAt)}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Last updated</dt>
-                  <dd>{fmtDateTime.format(kase.updatedAt)}</dd>
-                </div>
+              <dl>
+                <Fact label="Customer">{kase.customerName}</Fact>
+                <Fact label="Email">{kase.customerEmail}</Fact>
+                <Fact label="Status">
+                  <span className="capitalize">{kase.status}</span>
+                </Fact>
+                <Fact label="Risk tier">
+                  <span className="capitalize">{kase.riskTier}</span>
+                </Fact>
+                <Fact label="Assigned reviewer">
+                  {kase.assignedReviewerId
+                    ? userNames.get(kase.assignedReviewerId) ?? "Unknown"
+                    : "Unassigned"}
+                </Fact>
+                <Fact label="Created">{fmtDateTime.format(kase.createdAt)}</Fact>
+                <Fact label="Last updated">
+                  {fmtDateTime.format(kase.updatedAt)}
+                </Fact>
               </dl>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="shadow-sm transition-shadow hover:shadow">
             <CardHeader>
-              <CardTitle>Submitted documents ({docs.length})</CardTitle>
+              <SectionTitle icon={FileText} hint={`${docs.length} submitted`}>
+                Documents
+              </SectionTitle>
             </CardHeader>
             <CardContent>
               {docs.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No documents submitted.
-                </p>
+                <EmptyState>No documents submitted yet.</EmptyState>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {docs.map((doc) => (
-                    <Badge
+                    <span
                       key={doc}
-                      variant="outline"
-                      className="font-normal normal-case"
+                      className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs capitalize shadow-sm transition-shadow hover:shadow"
                     >
+                      <FileText className="h-3 w-3 text-muted-foreground" />
                       {doc.replace(/_/g, " ")}
-                    </Badge>
+                    </span>
                   ))}
                 </div>
               )}
             </CardContent>
           </Card>
+        </div>
 
+        {/* right: actions, notes, audit trail */}
+        <div className="space-y-6 lg:col-span-3">
           {canAct && (
-            <Card>
+            <Card className="shadow-sm">
               <CardHeader>
-                <CardTitle>Actions</CardTitle>
+                <SectionTitle icon={ShieldCheck}>Review actions</SectionTitle>
               </CardHeader>
               <CardContent>
                 <CaseActions
@@ -212,22 +282,29 @@ export default async function KycCaseDetailPage({
               </CardContent>
             </Card>
           )}
-        </div>
 
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
+          <Card className="shadow-sm transition-shadow hover:shadow">
             <CardHeader>
-              <CardTitle>Notes</CardTitle>
+              <SectionTitle icon={StickyNote} hint={`${notes.length} note${notes.length === 1 ? "" : "s"}`}>
+                Notes
+              </SectionTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {notes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No notes yet.</p>
+                <EmptyState>
+                  No notes yet{canAct ? " — add the first one below." : "."}
+                </EmptyState>
               ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2.5">
                   {notes.map((n, i) => (
-                    <li key={i} className="rounded-md bg-muted/50 px-3 py-2 text-sm">
-                      <p className="whitespace-pre-wrap">{n.text}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                    <li
+                      key={i}
+                      className="rounded-lg border bg-muted/30 px-3.5 py-2.5 text-sm shadow-sm"
+                    >
+                      <p className="whitespace-pre-wrap leading-relaxed">
+                        {n.text}
+                      </p>
+                      <p className="mt-1.5 text-xs text-muted-foreground">
                         {n.author ?? "System"}
                         {n.when && ` · ${fmtDateTime.format(n.when)}`}
                       </p>
@@ -239,27 +316,35 @@ export default async function KycCaseDetailPage({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="shadow-sm transition-shadow hover:shadow">
             <CardHeader>
-              <CardTitle>Audit timeline</CardTitle>
+              <SectionTitle
+                icon={History}
+                hint={`${timeline.length} entr${timeline.length === 1 ? "y" : "ies"}`}
+              >
+                Audit timeline
+              </SectionTitle>
             </CardHeader>
             <CardContent>
               {timeline.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No audit entries for this case yet.
-                </p>
+                <EmptyState>No audit entries for this case yet.</EmptyState>
               ) : (
-                <ol className="relative ml-1.5 space-y-4 border-l pl-4">
+                <ol className="relative ml-1.5 space-y-5 border-l pl-5">
                   {timeline.map((entry) => {
                     const detail = auditDetail(entry, userNames);
                     return (
                       <li key={entry.id} className="relative text-sm">
-                        <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border bg-background" />
+                        <span
+                          className={cn(
+                            "absolute -left-[26.5px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-background",
+                            ACTION_DOT[entry.action] ?? "bg-slate-400",
+                          )}
+                        />
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                           <span className="font-medium">
                             {ACTION_LABELS[entry.action] ?? entry.action}
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {fmtDateTime.format(entry.createdAt)}
                           </span>
                         </div>
@@ -267,7 +352,9 @@ export default async function KycCaseDetailPage({
                           {entry.actorEmail ?? "system"}
                         </p>
                         {detail && (
-                          <p className="mt-0.5 text-muted-foreground">{detail}</p>
+                          <p className="mt-0.5 text-muted-foreground">
+                            {detail}
+                          </p>
                         )}
                       </li>
                     );

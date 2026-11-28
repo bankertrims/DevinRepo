@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
+import { Check, CircleAlert, TriangleAlert, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { FormState } from "@/platform/form";
 import {
   addCaseNote,
@@ -12,6 +14,32 @@ import {
 } from "../actions";
 
 type Reviewer = { id: string; name: string };
+
+const DECISIONS: {
+  key: Decision;
+  label: string;
+  icon: typeof Check;
+  className: string;
+}[] = [
+  {
+    key: "approved",
+    label: "Approve",
+    icon: Check,
+    className: "bg-emerald-600 text-white hover:bg-emerald-700",
+  },
+  {
+    key: "rejected",
+    label: "Reject",
+    icon: CircleAlert,
+    className: "bg-red-600 text-white hover:bg-red-700",
+  },
+  {
+    key: "escalated",
+    label: "Escalate",
+    icon: TriangleAlert,
+    className: "bg-amber-500 text-white hover:bg-amber-600",
+  },
+];
 
 export function CaseActions({
   caseId,
@@ -41,35 +69,48 @@ export function CaseActions({
     }
   }
 
-  const decisions: { key: Decision; label: string; variant: "default" | "destructive" | "outline" }[] = [
-    { key: "approved", label: "Approve", variant: "default" },
-    { key: "rejected", label: "Reject", variant: "destructive" },
-    { key: "escalated", label: "Escalate", variant: "outline" },
-  ];
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {decisions.map((d) => (
-          <Button
-            key={d.key}
-            variant={d.variant}
-            disabled={busy !== null || status === d.key}
-            onClick={() => run(d.key, () => setCaseStatus(caseId, d.key))}
-          >
-            {busy === d.key ? `${d.label.slice(0, -1)}ing…` : d.label}
-            {status === d.key && " ✓"}
-          </Button>
-        ))}
+    <div className="space-y-5">
+      <div>
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Decision
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {DECISIONS.map((d) => {
+            const active = status === d.key;
+            const Icon = d.icon;
+            return (
+              <Button
+                key={d.key}
+                disabled={busy !== null || active}
+                onClick={() => run(d.key, () => setCaseStatus(caseId, d.key))}
+                className={cn(
+                  "shadow-sm transition-all hover:-translate-y-px hover:shadow",
+                  active
+                    ? "border border-input bg-muted text-muted-foreground"
+                    : d.className,
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {busy === d.key ? `${d.label.slice(0, -1)}ing…` : d.label}
+                {active && " ✓"}
+              </Button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium" htmlFor="assignee">
+      <div>
+        <label
+          className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+          htmlFor="assignee"
+        >
+          <UserPlus className="h-3.5 w-3.5" />
           Assigned reviewer
         </label>
         <select
           id="assignee"
-          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
+          className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           value={assignedReviewerId ?? ""}
           disabled={busy !== null}
           onChange={(e) =>
@@ -85,7 +126,11 @@ export function CaseActions({
         </select>
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -93,7 +138,7 @@ export function CaseActions({
 function NoteSubmit() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending}>
+    <Button type="submit" size="sm" disabled={pending} className="shadow-sm">
       {pending ? "Adding…" : "Add note"}
     </Button>
   );
@@ -110,20 +155,20 @@ export function NoteForm({ caseId }: { caseId: string }) {
   }, [state]);
 
   return (
-    <form ref={ref} action={formAction} className="space-y-2 border-t pt-3">
+    <form ref={ref} action={formAction} className="space-y-2.5 border-t pt-4">
       <textarea
         name="note"
         required
         rows={3}
         maxLength={1000}
         placeholder="Add a note for the audit trail…"
-        className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       />
       {state.fieldErrors?.note && (
-        <p className="text-xs text-destructive">{state.fieldErrors.note}</p>
+        <p className="text-xs text-red-600">{state.fieldErrors.note}</p>
       )}
       {state.error && !state.fieldErrors && (
-        <p className="text-xs text-destructive">{state.error}</p>
+        <p className="text-xs text-red-600">{state.error}</p>
       )}
       <NoteSubmit />
     </form>
