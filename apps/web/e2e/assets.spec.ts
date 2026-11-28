@@ -18,9 +18,11 @@ test("stat cards match the database", async ({ page }) => {
     page.locator("div.rounded-xl.border", {
       has: page.locator(`p.uppercase:text-is("${label}")`),
     });
-  await expect(card("Total assets")).toContainText(String(stats.total));
-  await expect(card("Assigned")).toContainText(String(stats.assigned));
-  await expect(card("Available")).toContainText(String(stats.available));
+  // Exact whole-element match: substring matching would accept a displayed
+  // "18" for a database count of "8".
+  await expect(card("Total assets").getByText(String(stats.total), { exact: true })).toBeVisible();
+  await expect(card("Assigned").getByText(String(stats.assigned), { exact: true })).toBeVisible();
+  await expect(card("Available").getByText(String(stats.available), { exact: true })).toBeVisible();
 });
 
 test("type filter narrows the inventory table", async ({ page }) => {
