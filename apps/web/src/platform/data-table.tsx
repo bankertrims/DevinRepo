@@ -93,7 +93,7 @@ export function DataTable<T>({
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <input
-              className="h-9 w-64 rounded-md border border-input bg-background pl-9 pr-3 text-sm"
+              className="h-9 w-64 rounded-lg border border-input bg-background pl-9 pr-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
               placeholder="Search..."
               value={query}
               onChange={(e) => {
@@ -108,7 +108,7 @@ export function DataTable<T>({
           .map((c) => (
             <select
               key={c.key}
-              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
               value={filters[c.key] ?? ""}
               onChange={(e) => {
                 setFilters((f) => ({ ...f, [c.key]: e.target.value }));
@@ -125,14 +125,14 @@ export function DataTable<T>({
           ))}
       </div>
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-card">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/50">
+            <tr className="border-b bg-muted/60">
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className="px-3 py-2 text-left font-medium text-muted-foreground"
+                  className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                 >
                   {c.sortValue ? (
                     <button
@@ -169,13 +169,13 @@ export function DataTable<T>({
               <tr
                 key={rowKey(row)}
                 className={cn(
-                  "border-b last:border-0",
-                  onRowClick && "cursor-pointer hover:bg-muted/40",
+                  "border-b transition-colors last:border-0",
+                  onRowClick && "cursor-pointer hover:bg-indigo-50/50",
                 )}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className="px-3 py-2">
+                  <td key={c.key} className="px-4 py-2.5">
                     {c.cell(row)}
                   </td>
                 ))}
@@ -192,7 +192,7 @@ export function DataTable<T>({
         </span>
         <div className="flex gap-1">
           <button
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition-colors hover:bg-accent disabled:opacity-40"
             disabled={safePage === 0}
             onClick={() => setPage(safePage - 1)}
             aria-label="Previous page"
@@ -200,7 +200,7 @@ export function DataTable<T>({
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition-colors hover:bg-accent disabled:opacity-40"
             disabled={safePage >= pageCount - 1}
             onClick={() => setPage(safePage + 1)}
             aria-label="Next page"

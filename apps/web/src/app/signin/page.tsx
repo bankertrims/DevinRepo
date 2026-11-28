@@ -3,6 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,10 +34,13 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Internal Ops Console</CardTitle>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-indigo-50/60 via-white to-white">
+      <Card className="w-full max-w-sm shadow-card">
+        <CardHeader className="items-center text-center">
+          <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <CardTitle className="text-xl tracking-tight">Ops Console</CardTitle>
           <CardDescription>Sign in with your demo account</CardDescription>
         </CardHeader>
         <CardContent>
@@ -60,11 +64,11 @@ export default function SignInPage() {
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
-          <div className="mt-4 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-            <p className="font-medium">Demo accounts</p>
-            <p>admin@demo.dev / admin123 (admin)</p>
-            <p>reviewer@demo.dev / reviewer123 (reviewer)</p>
-            <p>viewer@demo.dev / viewer123 (viewer)</p>
+          <div className="mt-5 rounded-lg border bg-muted/60 p-3 text-xs text-muted-foreground">
+            <p className="mb-1 font-medium text-foreground">Demo accounts</p>
+            <p>admin@demo.dev / admin123 — admin</p>
+            <p>reviewer@demo.dev / reviewer123 — reviewer</p>
+            <p>viewer@demo.dev / viewer123 — viewer</p>
           </div>
         </CardContent>
       </Card>
