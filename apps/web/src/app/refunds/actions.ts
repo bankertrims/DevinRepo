@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, refunds } from "@repo/db";
 import { auditedMutation } from "@/platform/audit";
@@ -20,11 +20,16 @@ async function processRefund(id: string, status: "approved" | "denied") {
     entity: "refund",
     entityId: id,
     before: { status: existing.status },
-    mutate: () =>
-      db
+    mutate: async () => {
+      // Conditional update: only one concurrent decision can win the row;
+      // the loser updates 0 rows and no audit entry is written for it.
+      const updated = await db
         .update(refunds)
         .set({ status, processedAt: now, updatedAt: now })
-        .where(eq(refunds.id, id)),
+        .where(and(eq(refunds.id, id), eq(refunds.status, "pending")))
+        .returning({ id: refunds.id });
+      if (updated.length === 0) throw new Error("Refund already processed");
+    },
     describeAfter: () => ({ status, processedAt: now.toISOString() }),
   });
   revalidatePath("/refunds");
