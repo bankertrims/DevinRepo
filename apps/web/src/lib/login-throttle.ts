@@ -49,11 +49,18 @@ function isLocked(key: string, now: number) {
   const e = entries.get(key);
   if (!e) return false;
   if (e.lockedUntil > now) return true;
-  if (current(e, now).failures < limitFor(key)) return false;
+  // Check the spent budget before the window rollover clears it, so a burst
+  // that reaches the limit still trips the lockout even when the next attempt
+  // lands after the window expired.
+  if (e.failures < limitFor(key)) {
+    current(e, now);
+    return false;
+  }
   // The lockout runs from the failure that spent the budget, not from this retry.
   e.lockedUntil = e.lastFailure + Math.min(BASE_LOCKOUT_MS * 2 ** e.lockouts, MAX_LOCKOUT_MS);
   e.lockouts += 1;
   e.failures = 0;
+  e.windowStart = now;
   return e.lockedUntil > now;
 }
 
@@ -89,7 +96,13 @@ export function beginLoginAttempt(email: string, ip: string | null): boolean {
 export function loginSucceeded(email: string, ip: string | null) {
   entries.delete(`email:${email}`);
   const e = ip ? entries.get(`ip:${ip}`) : undefined;
-  if (e && e.failures > 0) e.failures -= 1;
+  if (!e) return;
+  if (e.failures > 0) e.failures -= 1;
+  // A valid sign-in proves a legitimate user is on this IP (often a shared
+  // office NAT): release any lockout tripped by in-flight attempts so other
+  // users behind it are not stranded.
+  e.lockedUntil = 0;
+  e.lockouts = 0;
 }
 
 export function clientIp(headers: unknown): string | null {
