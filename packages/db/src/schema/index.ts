@@ -87,6 +87,35 @@ export const featureFlags = pgTable("feature_flags", {
     .defaultNow(),
 });
 
+export const assetTypeEnum = pgEnum("asset_type", [
+  "laptop",
+  "monitor",
+  "peripheral",
+  "other",
+]);
+
+export const assetStatusEnum = pgEnum("asset_status", [
+  "available",
+  "assigned",
+  "retired",
+]);
+
+export const assets = pgTable("assets", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  type: assetTypeEnum("type").notNull().default("other"),
+  status: assetStatusEnum("status").notNull().default("available"),
+  assignedTo: text("assigned_to"),
+  serialNumber: text("serial_number").notNull().unique(),
+  purchaseDate: timestamp("purchase_date", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const auditLogs = pgTable("audit_logs", {
   id: uuid("id").defaultRandom().primaryKey(),
   actorId: uuid("actor_id").references(() => users.id),
@@ -106,4 +135,5 @@ export type User = typeof users.$inferSelect;
 export type KycCase = typeof kycCases.$inferSelect;
 export type Refund = typeof refunds.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;
+export type Asset = typeof assets.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
