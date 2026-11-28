@@ -2,9 +2,9 @@
 
 ## Scope rationale
 
-**Platform layer + 1 deep app + 2 thin apps.** The argument we needed to test was not "can we rebuild one Power App" — obviously yes — but "does the marginal cost of the *next* app collapse when the foundation is owned code?" So the prototype invests in the shared layer (audit middleware, generic data table, form scaffold, RBAC, seed tooling) and proves reuse with one polished app (KYC queue) plus two deliberately thin ones (refunds, feature flags) that cost almost nothing because the platform already exists.
+**Platform layer + 1 deep app + 3 thin apps.** The argument we needed to test was not "can we rebuild one Power App" — obviously yes — but "does the marginal cost of the *next* app collapse when the foundation is owned code?" So the prototype invests in the shared layer (audit middleware, generic data table, form scaffold, RBAC, seed tooling) and proves reuse with one polished app (KYC queue) plus deliberately thin ones (refunds, vendor onboarding, feature flags) that cost almost nothing because the platform already exists.
 
-The build itself is part of the evidence: the scaffold was written once, then the three apps were built in parallel by separate Devin sessions against the same schema, with no coordination beyond the platform contract. That is the delivery model being pitched.
+The build itself is part of the evidence: the scaffold was written once, then the three apps were built in parallel by separate Devin sessions against the same schema, with no coordination beyond the platform contract. Vendor onboarding was added afterwards as the fourth app in a single session — the marginal-cost thesis tested on its own prediction. That is the delivery model being pitched.
 
 ## Tradeoffs we accepted
 
@@ -23,4 +23,4 @@ The build itself is part of the evidence: the scaffold was written once, then th
 3. **Compliance is DIY.** Audit logging exists; the managed-compliance umbrella does not.
 4. **Auth is demo-grade.** Credentials provider stands in for SSO. Swapping in Entra ID/OIDC is config-level work, but it is not done here.
 5. **No offline/mobile story.** Power Apps mobile runtime is genuinely convenient; we ship responsive web only.
-6. **Thin apps are thin.** Refunds and feature flags intentionally skip edge cases (partial refunds, flag targeting rules) to keep the scope honest about effort.
+6. **Thin apps are thin.** Refunds, vendor onboarding, and feature flags intentionally skip edge cases (partial refunds, vendor reassessment cycles, flag targeting rules) to keep the scope honest about effort.

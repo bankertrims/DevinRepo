@@ -31,7 +31,7 @@ Any honest replacement pitch has to concede these are real.
 
 - **Real code is reviewable, testable, owned.** Every screen in this repo is TypeScript a working engineer can read, diff, test, and revert. The schema is a file, not a service dependency.
 - **Devin collapses the build cost.** This entire prototype — platform plus three apps — was built by parallel Devin sessions in one afternoon-equivalent of effort. The historical argument for Power Apps ("we can't afford engineering time for internal tools") weakens every quarter.
-- **Marginal cost per new app approaches zero.** The platform layer is built once. Apps 4 through 13 are a schema file, a route, and a table component — the refunds and flags apps here are the proof, each a fraction of the KYC app's effort.
+- **Marginal cost per new app approaches zero.** The platform layer is built once. Apps 4 through 13 are a schema file, a route, and a table component — the refunds, vendors, and flags apps here are the proof, each a fraction of the KYC app's effort — vendor onboarding was app 4, added in one session.
 - **Cost structure inverts.** Instead of ~$20/user/month forever, you pay for compute you already have and Devin time when you want a change. Ownership replaces rent.
 - **The concession is real but bounded.** Citizen-dev accessibility, connector breadth, and managed compliance are Power Apps' genuine moats. For an engineering-led org whose apps are internal CRUD+workflow tools, those moats are narrower than the license bill.
 

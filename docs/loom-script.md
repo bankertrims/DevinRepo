@@ -13,7 +13,7 @@ Target: 5 minutes. Tone: honest, not salesy. Audience: eng leadership deciding b
 - Assign it to yourself, add a note, approve it. (Only the assignee or an admin can decide a case; only admins reassign or decide escalated cases.)
 - Scroll the case's audit timeline: every action stamped who/when/what with before→after values.
 - Jump to `/flags`, toggle a flag, show the change appear in the history view: "the audit trail isn't a compliance afterthought — it's a product feature."
-- Flash `/refunds` briefly: stat cards, approve one pending refund. "This whole app was a thin slice on the platform — that's the point."
+- Flash `/refunds` and `/vendors` briefly: stat cards, approve one pending refund, approve one pending vendor. "These whole apps were thin slices on the platform — that's the point."
 
 ## 2:45–3:45 — How it was built
 - "The platform layer — audit middleware, data table, form scaffold, RBAC — was written once. Then three Devin sessions built the three apps in parallel against the same schema, each opening its own PR."

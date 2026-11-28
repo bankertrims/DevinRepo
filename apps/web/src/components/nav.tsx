@@ -10,6 +10,7 @@ import type { Role } from "@/lib/auth";
 const links = [
   { href: "/kyc", label: "KYC Queue" },
   { href: "/refunds", label: "Refunds" },
+  { href: "/vendors", label: "Vendors" },
   { href: "/flags", label: "Feature Flags" },
   { href: "/audit", label: "Audit Log" },
 ];
