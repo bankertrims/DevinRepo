@@ -43,11 +43,12 @@ export async function updateRollout(formData: FormData) {
   await requireRole("admin");
   // Browser validation (required/min/max/step) guards real input; anything
   // malformed that slips past is dropped rather than saved or erroring out.
+  // Numeric forms the browser accepts (e.g. "20.0", "1e2") save as their
+  // integer value so client and server never disagree.
   const raw = formData.get("rolloutPct");
   const str = typeof raw === "string" ? raw.trim() : "";
-  if (!/^\d+$/.test(str)) return;
   const pct = Number(str);
-  if (pct > 100) return;
+  if (str === "" || !Number.isInteger(pct) || pct < 0 || pct > 100) return;
   const flag = await loadFlag(String(formData.get("id") ?? ""));
   if (pct === flag.rolloutPct) return;
 
