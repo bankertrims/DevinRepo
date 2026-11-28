@@ -131,6 +131,16 @@ export async function addVendorNote(
       action: "vendor.note_added",
       entity: "vendor",
       entityId: id,
+      // row-locked read so the audit before-state stays correct when two
+      // reviewers add notes concurrently (the lock serializes the appends)
+      readBefore: async (tx) => {
+        const [row] = await tx
+          .select({ notes: vendors.notes })
+          .from(vendors)
+          .where(eq(vendors.id, id))
+          .for("update");
+        return { notes: row?.notes ?? null };
+      },
       // append in SQL so concurrent notes never overwrite each other
       mutate: async (tx) => {
         const updated = await tx

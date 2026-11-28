@@ -356,7 +356,9 @@ async function main() {
           action: "vendor.note_added",
           entity: "vendor",
           entityId: v.id,
-          before: null,
+          // matches the app's readBefore shape; seeded vendors carry at most
+          // one note, so the notes field was always empty beforehand
+          before: { notes: null },
           after: { note: meta.noteText },
           createdAt: meta.noteAt,
         });
