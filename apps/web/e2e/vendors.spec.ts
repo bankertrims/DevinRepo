@@ -42,20 +42,55 @@ test("approve is audited and the double-approve guard holds", async ({ page }) =
   await client.end();
 
   await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
-  await page.goto("/vendors");
+  // a second tab opens the detail page while the vendor is still pending, so
+  // its decision buttons stay live after the first approval lands elsewhere
+  const staleTab = await page.context().newPage();
+  await staleTab.goto(`/vendors/${vendorId}`);
+  await expect(staleTab.getByRole("button", { name: /^approve$/i })).toBeVisible();
 
+  await page.goto("/vendors");
   const row = page.locator("tbody tr", { hasText: vendorName }).first();
   await row.getByRole("button", { name: /^approve$/i }).click();
   await expect(row.getByRole("button", { name: /^approve$/i })).toHaveCount(0);
+
+  // the stale tab's approve is rejected server-side and writes no audit row
+  await staleTab.getByRole("button", { name: /^approve$/i }).click();
+  await expect(staleTab.getByText(/already decided/i)).toBeVisible();
+  await staleTab.close();
 
   const client2 = sql();
   const audit = await expectAuditRow(client2, "vendor.approved", vendorId, USERS.reviewer.email);
   expect(audit.before.status).toBe("pending");
   expect(audit.after.status).toBe("approved");
-
-  // double-decide is rejected server-side
+  const count = await client2`
+    select count(*)::int as n from audit_logs
+    where action = 'vendor.approved' and entity_id = ${vendorId}`;
+  expect(count[0].n).toBe(1);
   const [vendor] = await client2`select status from vendors where id = ${vendorId}`;
   expect(vendor.status).toBe("approved");
+  await client2.end();
+});
+
+test("adding a note is audited with its before-state", async ({ page }) => {
+  const client = sql();
+  const target = await client`
+    select id, notes from vendors where status = 'pending' order by created_at desc limit 1`;
+  expect(target.length).toBe(1);
+  const vendorId = target[0].id as string;
+  const priorNotes = target[0].notes as string | null;
+  await client.end();
+
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto(`/vendors/${vendorId}`);
+
+  await page.getByPlaceholder(/onboarding note/i).fill("Verified references and tax docs.");
+  await page.getByRole("button", { name: /add note/i }).click();
+  await expect(page.getByText(/Verified references and tax docs/).first()).toBeVisible();
+
+  const client2 = sql();
+  const audit = await expectAuditRow(client2, "vendor.note_added", vendorId, USERS.reviewer.email);
+  expect(audit.before.notes).toBe(priorNotes);
+  expect(audit.after.note).toBe("Verified references and tax docs.");
   await client2.end();
 });
 
