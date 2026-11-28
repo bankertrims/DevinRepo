@@ -27,7 +27,10 @@ export async function assignAsset(id: string, formData: FormData) {
     id,
     assignedTo: formData.get("assignedTo"),
   });
-  if (!parsed.success) throw new Error("Invalid assignment input");
+  // Browser validation guards real input; anything malformed that slips past
+  // (e.g. a whitespace-only assignee, which passes `required`) is dropped
+  // rather than erroring out the page — same convention as /flags rollout.
+  if (!parsed.success) return;
   const asset = await loadAsset(parsed.data.id);
   if (asset.status !== "available") {
     throw new Error("Only available assets can be assigned");
@@ -65,7 +68,7 @@ export async function assignAsset(id: string, formData: FormData) {
 export async function retireAsset(id: string) {
   await requireRole("admin", "reviewer");
   const parsed = idSchema.safeParse(id);
-  if (!parsed.success) throw new Error("Invalid asset id");
+  if (!parsed.success) return;
   const asset = await loadAsset(parsed.data);
   if (asset.status === "retired") return;
 

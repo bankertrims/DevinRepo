@@ -29,6 +29,40 @@ test("type filter narrows the inventory table", async ({ page }) => {
   }
 });
 
+test("whitespace-only assignee is dropped without breaking the page", async ({ page }) => {
+  const client = sql();
+  const target = await client`
+    select id, serial_number from assets
+    where status = 'available' order by created_at desc limit 1`;
+  expect(target.length).toBe(1);
+  const assetId = target[0].id as string;
+  const serial = target[0].serial_number as string;
+  await client.end();
+
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/assets");
+  await page.getByPlaceholder(/search/i).fill(serial);
+
+  const row = page.locator("tbody tr", { hasText: serial }).first();
+  // Spaces pass the browser's `required` check; the server must drop it
+  // silently — no mutation, no error screen, form unchanged.
+  await row.getByPlaceholder(/assign to/i).fill("   ");
+  await row.getByRole("button", { name: /^assign$/i }).click();
+  await page.waitForTimeout(1000);
+  await expect(row.getByPlaceholder(/assign to/i)).toBeVisible();
+  await expect(row).toContainText("Available");
+
+  const client2 = sql();
+  const unchanged = await client2`select status, assigned_to from assets where id = ${assetId}`;
+  expect(unchanged[0].status).toBe("available");
+  expect(unchanged[0].assigned_to).toBeNull();
+  const noAudit = await client2`
+    select count(*)::int as c from audit_logs
+    where action = 'asset.assigned' and entity_id = ${assetId}`;
+  expect(noAudit[0].c).toBe(0);
+  await client2.end();
+});
+
 test("reviewer assigns an available asset — fully audited", async ({ page }) => {
   const client = sql();
   const target = await client`
