@@ -24,7 +24,7 @@ DevinRepo/
 │           ├── platform/       # <-- the reusable foundation ("the point")
 │           │   ├── audit.ts        # auditedMutation(): every write logged who/when/what
 │           │   ├── data-table.tsx  # sorting + filtering + search + pagination for any rows
-│           │   └── form.ts         # zod-validated server actions with audit baked in
+│           │   └── form.ts         # zod-validated server actions with RBAC + audit baked in
 │           ├── lib/auth.ts     # Auth.js (NextAuth) + role-based access: admin / reviewer / viewer
 │           ├── components/     # shadcn/ui-style components
 │           └── app/            # one route group per app: kyc/, refunds/, flags/, audit/

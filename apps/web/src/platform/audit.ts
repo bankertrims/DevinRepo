@@ -1,7 +1,7 @@
 import { db, auditLogs } from "@repo/db";
 import { requireUser } from "@/lib/auth";
 
-type Json = Record<string, unknown> | unknown[] | null;
+export type Json = Record<string, unknown> | unknown[] | null;
 
 export type AuditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
