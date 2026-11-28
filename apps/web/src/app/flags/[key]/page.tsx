@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { db, auditLogs, featureFlags } from "@repo/db";
 import type { AuditLog } from "@repo/db";
+import { getSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Pill, toneDots, type Tone } from "@/components/pill";
@@ -65,6 +66,8 @@ export default async function FlagHistoryPage({
 }: {
   params: { key: string };
 }) {
+  const session = await getSession();
+  if (!session?.user) redirect("/signin");
   const flag = await db.query.featureFlags.findFirst({
     where: eq(featureFlags.key, params.key),
   });

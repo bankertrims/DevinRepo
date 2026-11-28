@@ -2,6 +2,7 @@ import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { History } from "lucide-react";
 import { db, featureFlags } from "@repo/db";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ function RolloutMeter({ pct, enabled }: { pct: number; enabled: boolean }) {
 
 export default async function FlagsPage() {
   const session = await getSession();
+  if (!session?.user) redirect("/signin");
   const isAdmin = session?.user.role === "admin";
   const flags = await db.select().from(featureFlags).orderBy(asc(featureFlags.key));
   const enabledCount = flags.filter((f) => f.enabled).length;
