@@ -19,12 +19,17 @@ export default async function AuditPage() {
   }));
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Audit Log</h1>
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Audit Log</h1>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            last {rows.length} entries
+          </span>
+        </div>
         <p className="text-sm text-muted-foreground">
-          Last 50 changes across all entities, newest first. Filter by entity
-          or search.
+          Every mutation across all entities, newest first — filter by entity or
+          search by actor, action, or entity id.
         </p>
       </div>
       <AuditTable rows={rows} />

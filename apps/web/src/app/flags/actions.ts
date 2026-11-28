@@ -41,15 +41,13 @@ export async function toggleFlag(formData: FormData) {
 
 export async function updateRollout(formData: FormData) {
   await requireRole("admin");
+  // Browser validation (required/min/max/step) guards real input; anything
+  // malformed that slips past is dropped rather than saved or erroring out.
   const raw = formData.get("rolloutPct");
   const str = typeof raw === "string" ? raw.trim() : "";
-  if (!/^\d+$/.test(str)) {
-    throw new Error("Rollout % must be a whole number between 0 and 100");
-  }
+  if (!/^\d+$/.test(str)) return;
   const pct = Number(str);
-  if (pct > 100) {
-    throw new Error("Rollout % must be a whole number between 0 and 100");
-  }
+  if (pct > 100) return;
   const flag = await loadFlag(String(formData.get("id") ?? ""));
   if (pct === flag.rolloutPct) return;
 

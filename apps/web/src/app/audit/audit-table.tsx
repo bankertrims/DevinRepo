@@ -1,7 +1,8 @@
 "use client";
 
 import { DataTable, type ColumnDef } from "@/platform/data-table";
-import { Badge } from "@/components/ui/badge";
+import { Pill, type Tone } from "@/components/pill";
+import { Actor } from "@/components/actor";
 
 type AuditRow = {
   id: string;
@@ -11,6 +12,16 @@ type AuditRow = {
   entityId: string;
   createdAt: string;
 };
+
+const entityTones: Record<string, Tone> = {
+  feature_flag: "violet",
+  kyc_case: "blue",
+  refund: "emerald",
+};
+
+function entityTone(entity: string): Tone {
+  return entityTones[entity] ?? "zinc";
+}
 
 function formatDateTime(iso: string) {
   return `${new Date(iso).toLocaleString("en-US", {
@@ -32,19 +43,25 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
     {
       key: "actor",
       header: "Actor",
-      cell: (r) => r.actor,
+      cell: (r) => <Actor email={r.actor} />,
       sortValue: (r) => r.actor,
     },
     {
       key: "action",
       header: "Action",
-      cell: (r) => <span className="font-mono text-xs">{r.action}</span>,
+      cell: (r) => (
+        <span className="font-mono text-xs font-medium">{r.action}</span>
+      ),
       sortValue: (r) => r.action,
     },
     {
       key: "entity",
       header: "Entity",
-      cell: (r) => <Badge variant="secondary">{r.entity}</Badge>,
+      cell: (r) => (
+        <Pill tone={entityTone(r.entity)} className="font-mono">
+          {r.entity}
+        </Pill>
+      ),
       sortValue: (r) => r.entity,
       filterValue: (r) => r.entity,
       filterOptions: entities,
@@ -53,7 +70,7 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
       key: "timestamp",
       header: "Timestamp",
       cell: (r) => (
-        <span className="text-muted-foreground">
+        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
           {formatDateTime(r.createdAt)}
         </span>
       ),

@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
+import { ArrowLeft } from "lucide-react";
 import { db, auditLogs, featureFlags } from "@repo/db";
 import type { AuditLog } from "@repo/db";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+import { Pill, toneDots, type Tone } from "@/components/pill";
+import { Actor } from "@/components/actor";
 
 function formatDateTime(d: Date) {
   return `${d.toLocaleString("en-US", {
@@ -37,10 +41,23 @@ function changesOf(entry: AuditLog) {
   }));
 }
 
-function envBadgeVariant(env: string) {
-  if (env === "production") return "default" as const;
-  if (env === "staging") return "warning" as const;
-  return "secondary" as const;
+const actionTones: Record<string, Tone> = {
+  "feature_flag.created": "blue",
+  "feature_flag.toggled": "violet",
+  "feature_flag.rollout_updated": "amber",
+};
+
+function actionTone(action: string): Tone {
+  return actionTones[action] ?? "zinc";
+}
+
+const envTones: Record<string, Tone> = {
+  production: "blue",
+  staging: "amber",
+};
+
+function envTone(env: string): Tone {
+  return envTones[env] ?? "zinc";
 }
 
 export default async function FlagHistoryPage({
@@ -65,79 +82,106 @@ export default async function FlagHistoryPage({
     .orderBy(desc(auditLogs.createdAt));
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
+    <div className="space-y-8">
+      <div className="space-y-4">
         <Link
           href="/flags"
-          className="text-sm text-muted-foreground hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          ← All flags
+          <ArrowLeft className="h-3.5 w-3.5" />
+          All flags
         </Link>
-        <h1 className="font-mono text-xl font-semibold">{flag.key}</h1>
-        <p className="text-sm text-muted-foreground">{flag.description}</p>
-        <div className="flex items-center gap-2 pt-1">
-          <Badge variant={flag.enabled ? "success" : "outline"}>
-            {flag.enabled ? "Enabled" : "Disabled"}
-          </Badge>
-          <Badge variant={envBadgeVariant(flag.environment)}>
-            {flag.environment}
-          </Badge>
-          <span className="text-sm text-muted-foreground">
-            Rollout {flag.rolloutPct}%
-          </span>
+        <div className="space-y-2">
+          <h1 className="font-mono text-2xl font-semibold tracking-tight">
+            {flag.key}
+          </h1>
+          <p className="max-w-2xl text-sm leading-5 text-muted-foreground">
+            {flag.description}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Pill tone={flag.enabled ? "emerald" : "zinc"}>
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  flag.enabled ? "bg-emerald-500" : "bg-zinc-400",
+                )}
+              />
+              {flag.enabled ? "Enabled" : "Disabled"}
+            </Pill>
+            <Pill tone={envTone(flag.environment)}>{flag.environment}</Pill>
+            <Pill tone="zinc" className="tabular-nums">
+              {flag.rolloutPct}% rollout
+            </Pill>
+          </div>
         </div>
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-medium">Audit history</h2>
+      <section className="space-y-4">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-base font-semibold">Audit history</h2>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {entries.length} {entries.length === 1 ? "entry" : "entries"}
+          </span>
+        </div>
         {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <Card className="p-8 text-center text-sm text-muted-foreground">
             No audit entries for this flag yet.
-          </p>
+          </Card>
         ) : (
-          <ol className="relative ml-2 space-y-5 border-l pl-6">
+          <ol className="relative ml-2 space-y-4 border-l-2 border-zinc-200 pl-8">
             {entries.map((entry) => {
+              const tone = actionTone(entry.action);
               const changes = changesOf(entry);
               return (
                 <li key={entry.id} className="relative">
-                  <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-background bg-primary" />
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-sm font-medium">
-                      {entry.action}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      by {entry.actorEmail ?? "system"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(entry.createdAt)}
-                    </span>
-                  </div>
-                  {changes.length > 0 && (
-                    <div className="mt-1 space-y-0.5 font-mono text-xs">
-                      {changes.map((c) => (
-                        <div key={c.field}>
-                          <span className="text-muted-foreground">
-                            {c.field}:
-                          </span>{" "}
-                          {c.before !== "—" && (
-                            <>
-                              <span className="text-destructive">
-                                {c.before}
-                              </span>{" "}
-                              →{" "}
-                            </>
-                          )}
-                          <span className="text-foreground">{c.after}</span>
-                        </div>
-                      ))}
+                  <span
+                    className={cn(
+                      "absolute -left-[41px] top-5 h-4 w-4 rounded-full border-[3px] border-background shadow-sm",
+                      toneDots[tone],
+                    )}
+                  />
+                  <Card className="p-4 transition-shadow duration-200 hover:shadow-md">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <Pill tone={tone} className="font-mono">
+                        {entry.action}
+                      </Pill>
+                      <Actor email={entry.actorEmail ?? "system"} />
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                        {formatDateTime(entry.createdAt)}
+                      </span>
                     </div>
-                  )}
+                    {changes.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 border-t pt-3">
+                        {changes.map((c) => (
+                          <div
+                            key={c.field}
+                            className="flex items-center gap-1.5 font-mono text-xs"
+                          >
+                            <span className="text-muted-foreground">
+                              {c.field}
+                            </span>
+                            {c.before !== "—" && (
+                              <>
+                                <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-red-700 ring-1 ring-inset ring-red-600/10">
+                                  {c.before}
+                                </span>
+                                <span className="text-zinc-400">→</span>
+                              </>
+                            )}
+                            <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/10">
+                              {c.after}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
                 </li>
               );
             })}
           </ol>
         )}
-      </div>
+      </section>
     </div>
   );
 }
