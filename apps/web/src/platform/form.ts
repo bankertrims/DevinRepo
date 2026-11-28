@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireRole, type Role } from "@/lib/auth";
 import { auditedMutation } from "./audit";
 
 export type FormState = {
@@ -7,15 +8,29 @@ export type FormState = {
   fieldErrors?: Record<string, string>;
 };
 
+function toFormError(e: unknown): string {
+  if (e instanceof Error) {
+    if (e.message === "UNAUTHENTICATED") return "You must be signed in.";
+    if (e.message === "FORBIDDEN") return "Your role cannot perform this action.";
+    return e.message;
+  }
+  return "Unknown error";
+}
+
 /**
  * Form scaffold: turns a zod schema + handler into a server action with
  * validation, role enforcement and audit logging baked in. Apps only write the
  * schema and the mutation; the platform handles the rest.
+ *
+ * `auditOpts.roles` is required: the action calls `requireRole(...roles)`
+ * before parsing input or writing anything, so callers that don't hold one of
+ * the listed roles are rejected server-side.
  */
 export function createFormAction<S extends z.ZodTypeAny>(
   schema: S,
   handler: (data: z.infer<S>, tx: import("./audit").AuditTx) => Promise<void>,
   auditOpts: {
+    roles: [Role, ...Role[]];
     action: string;
     entity: string;
     entityId?: (data: z.infer<S>) => string | null;
@@ -25,6 +40,11 @@ export function createFormAction<S extends z.ZodTypeAny>(
     _prev: FormState,
     formData: FormData,
   ): Promise<FormState> {
+    try {
+      await requireRole(...auditOpts.roles);
+    } catch (e) {
+      return { ok: false, error: toFormError(e) };
+    }
     const raw = Object.fromEntries(formData.entries());
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
@@ -44,7 +64,7 @@ export function createFormAction<S extends z.ZodTypeAny>(
       });
       return { ok: true };
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "Unknown error" };
+      return { ok: false, error: toFormError(e) };
     }
   };
 }
