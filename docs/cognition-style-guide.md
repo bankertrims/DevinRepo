@@ -6,7 +6,7 @@ Extracted from https://cognition.com/ (November 2026) for use in pitch materials
 
 - **Cognition logomark**: geometric knot glyph, single-color (ink on light, cream on dark). SVG source: `docs/assets/cognition-logomark.svg` (captured from cognition.com). Render `currentColor` so it inherits the slide/section ink color.
 - **Cognition wordmark**: set in the heading font, tight tracking, lowercase "cognition" or capitalized "Cognition AI" — the site uses a clean sans wordmark beside the logomark.
-- **Devin lockup**: "Devin" set in the heading font; pair with the Cognition logomark as "Cognition × Devin" for co-branded materials. No separate Devin glyph on cognition.com — use type.
+- **Devin wordmark**: `docs/assets/devin-wordmark.svg` (captured from cognition.com/devin nav) — full "Devin" type lockup, `currentColor`. Pair with the Cognition logomark separated by a hairline rule.
 
 ## Typography
 
@@ -40,6 +40,10 @@ The licensed fonts aren't redistributable; the fallbacks (Georgia + Helvetica Ne
 3. **One accent.** Gold appears in small doses — section numbers, rules, key figures. Blue only for interaction.
 4. **Density through typography, not chrome.** Cards are flat with hairline borders; shadows are absent or whisper-light.
 5. **Motion is minimal.** Static artifacts should feel inevitable, not decorated.
+
+## Pitch-deck direction (customer-chosen)
+
+For the Power Apps replacement pitch: strictly monochrome — ink, white, and grays only. No gold, no blue. Dark ink slides for the title and the ask; white/off-white slides between. Logos white on dark, ink on light.
 
 ## Slide-deck application
 
