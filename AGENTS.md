@@ -35,7 +35,7 @@ Environment gotchas (verified):
 1. **Every mutation is audited and role-guarded.** Any server action or route that inserts/updates/deletes MUST:
    - run inside `auditedMutation()` (or `createFormAction()` with audit options) so the `audit_logs` row is written atomically in the same Postgres transaction as the mutation, and
    - call `requireRole(...)`/`requireUser()` before any write.
-   Never write directly with drizzle outside this path. Never use the standalone `audit()` logger for user-triggered mutations (it is non-transactional; it exists for system/read-only events). Read-only queries are exempt.
+   Never write directly with drizzle outside this path. Read-only queries are exempt.
 2. **Read `before` inside the transaction.** Use `readBefore(tx)`, not a pre-transaction query, so audit diffs are correct under concurrency.
 3. **RBAC is server-side.** Roles: admin > reviewer > viewer. Viewer is read-only everywhere. Hiding UI controls is never sufficient — enforcement belongs in the server action/route. Crafted requests must fail server-side.
 4. **Secrets stay out of the repo.** Never commit `.env.local`, credentials, or tokens. `.env.example` holds placeholders only.
