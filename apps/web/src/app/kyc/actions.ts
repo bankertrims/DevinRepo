@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, kycCases, users } from "@repo/db";
 import { requireRole } from "@/lib/auth";
 import { auditedMutation } from "@/platform/audit";
@@ -74,16 +74,20 @@ export async function addCaseNote(
     if (note.length > 1000) {
       return { ok: false, error: "Note is too long (1000 characters max).", fieldErrors: { note: "1000 characters max" } };
     }
-    const kase = await loadCase(caseId);
+    await loadCase(caseId);
     const line = `[${new Date().toISOString()}] ${user.email}: ${note.replace(/\s+/g, " ")}`;
     await auditedMutation({
       action: "kyc.case.note_added",
       entity: "kyc_case",
       entityId: caseId,
+      // append in SQL so concurrent notes never overwrite each other
       mutate: () =>
         db
           .update(kycCases)
-          .set({ notes: kase.notes ? `${kase.notes}\n${line}` : line, updatedAt: new Date() })
+          .set({
+            notes: sql`case when ${kycCases.notes} is null then ${line} else ${kycCases.notes} || chr(10) || ${line} end`,
+            updatedAt: new Date(),
+          })
           .where(eq(kycCases.id, caseId)),
       describeAfter: () => ({ note }),
     });
