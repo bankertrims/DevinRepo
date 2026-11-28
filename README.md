@@ -67,6 +67,16 @@ Demo logins (seeded, local dev only; the sign-in page lists them only outside pr
 | reviewer@demo.dev | reviewer123 | reviewer |
 | viewer@demo.dev | viewer123 | viewer |
 
+## End-to-end tests
+
+Playwright suite in `apps/web/e2e` covering auth/RBAC, the KYC workflow, refunds, flags, and the audit trail (assertions run against the database, not just the UI). With the app seeded and running:
+
+```bash
+cd apps/web && npx playwright test
+```
+
+Tests are serial and mutate seeded state (they approve a refund, resolve a KYC case, toggle a flag). Re-run `pnpm db:seed` to reset.
+
 ## Power Apps capability → how this repo replicates it
 
 | Power Apps capability | This repo |

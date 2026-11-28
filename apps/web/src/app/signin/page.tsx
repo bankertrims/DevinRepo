@@ -45,14 +45,18 @@ export default function SignInPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-3">
+            <label className="sr-only" htmlFor="email">Email</label>
             <Input
+              id="email"
               type="email"
               placeholder="admin@demo.dev"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
+            <label className="sr-only" htmlFor="password">Password</label>
             <Input
+              id="password"
               type="password"
               placeholder="Password"
               value={password}

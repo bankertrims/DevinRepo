@@ -4,3 +4,5 @@ dist/
 .env
 .env.local
 *.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/
