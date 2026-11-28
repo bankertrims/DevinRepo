@@ -156,7 +156,7 @@ async function main() {
 
     console.log("Seeding audit history...");
     const auditRows: (typeof auditLogs.$inferInsert)[] = [];
-    for (const c of insertedCases.slice(0, 20)) {
+    for (const c of insertedCases) {
       auditRows.push({
         actorId: reviewer1.id,
         actorEmail: reviewer1.email,
@@ -182,6 +182,11 @@ async function main() {
       }
     }
     for (const f of insertedFlags) {
+      // A flag that was later ramped was created at rollout 0; one never
+      // ramped keeps its current rollout at creation. No-op 0→0 updates
+      // and out-of-order timestamps would make the audit trail lie.
+      const ramped = f.rolloutPct > 0 && rand() < 0.5;
+      const createdAt = daysAgo(6 + Math.floor(rand() * 14));
       auditRows.push({
         actorId: admin.id,
         actorEmail: admin.email,
@@ -189,10 +194,10 @@ async function main() {
         entity: "feature_flag",
         entityId: f.id,
         before: null,
-        after: { key: f.key, enabled: f.enabled, rolloutPct: f.rolloutPct },
-        createdAt: daysAgo(Math.floor(rand() * 20)),
+        after: { key: f.key, enabled: f.enabled, rolloutPct: ramped ? 0 : f.rolloutPct },
+        createdAt,
       });
-      if (rand() < 0.5) {
+      if (ramped) {
         auditRows.push({
           actorId: admin.id,
           actorEmail: admin.email,
@@ -201,15 +206,16 @@ async function main() {
           entityId: f.id,
           before: { rolloutPct: 0 },
           after: { rolloutPct: f.rolloutPct },
-          createdAt: daysAgo(Math.floor(rand() * 5)),
+          createdAt: after(createdAt, 4),
         });
       }
     }
-    for (const r of insertedRefunds.slice(0, 10)) {
+    for (const r of insertedRefunds) {
       if (r.status !== "pending") {
+        const actor = rand() < 0.5 ? reviewer1 : reviewer2;
         auditRows.push({
-          actorId: reviewer1.id,
-          actorEmail: reviewer1.email,
+          actorId: actor.id,
+          actorEmail: actor.email,
           action: `refund.${r.status}`,
           entity: "refund",
           entityId: r.id,
