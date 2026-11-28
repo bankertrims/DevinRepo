@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   uuid,
@@ -126,9 +127,12 @@ export const auditLogs = pgTable("audit_logs", {
   before: jsonb("before"),
   after: jsonb("after"),
   metadata: jsonb("metadata"),
+  // clock_timestamp(), not now(): now() is fixed at transaction start, so a
+  // transaction that begins early but commits after a concurrent mutation
+  // would backdate its audit row and reverse the visible history.
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
-    .defaultNow(),
+    .default(sql`clock_timestamp()`),
 });
 
 export type User = typeof users.$inferSelect;
