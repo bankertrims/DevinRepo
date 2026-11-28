@@ -22,9 +22,12 @@ declare module "next-auth" {
 
 const secret = getNextAuthSecret();
 
+const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
+
 export const authOptions: NextAuthOptions = {
   secret,
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
+  jwt: { maxAge: SESSION_MAX_AGE_SECONDS },
   providers: [
     CredentialsProvider({
       name: "Email",
@@ -59,13 +62,27 @@ export const authOptions: NextAuthOptions = {
       if (u?.id) {
         token.id = u.id;
         token.role = u.role;
+        return token;
       }
+      // Re-read the user on every session read so role changes and deletions
+      // take effect immediately. Throwing makes NextAuth drop the session.
+      if (typeof token.id !== "string") throw new Error("SESSION_INVALID");
+      const current = await db.query.users.findFirst({
+        where: eq(users.id, token.id),
+        columns: { id: true, email: true, name: true, role: true },
+      });
+      if (!current) throw new Error("SESSION_REVOKED");
+      token.role = current.role;
+      token.name = current.name;
+      token.email = current.email;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as Role;
+        session.user.name = token.name as string;
+        session.user.email = token.email as string;
       }
       return session;
     },

@@ -1,8 +1,12 @@
+import { redirect } from "next/navigation";
 import { desc } from "drizzle-orm";
 import { db, auditLogs } from "@repo/db";
+import { getSession } from "@/lib/auth";
 import { AuditTable } from "./audit-table";
 
 export default async function AuditPage() {
+  const session = await getSession();
+  if (!session?.user) redirect("/signin");
   const entries = await db
     .select()
     .from(auditLogs)
