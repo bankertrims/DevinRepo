@@ -19,7 +19,13 @@ async function processRefund(id: string, status: "approved" | "denied") {
     action: `refund.${status}`,
     entity: "refund",
     entityId: id,
-    before: { status: existing.status },
+    readBefore: async (tx) => {
+      const [row] = await tx
+        .select({ status: refunds.status })
+        .from(refunds)
+        .where(eq(refunds.id, id));
+      return { status: row?.status };
+    },
     mutate: async (tx) => {
       // Conditional update: only one concurrent decision can win the row;
       // the loser updates 0 rows and no audit entry is written for it.

@@ -43,12 +43,17 @@ export async function auditedMutation<T>(opts: {
   entity: string;
   entityId?: string | null;
   before?: Json;
+  /** Prefer this over `before` for edits to existing rows: it reads the
+      previous state inside the write transaction, so concurrent editors can
+      never strand a stale `before` value in the audit trail. */
+  readBefore?: (tx: AuditTx) => Promise<Json>;
   metadata?: Json;
   mutate: (tx: AuditTx) => Promise<T>;
   describeAfter?: (result: T) => Json;
 }): Promise<T> {
   const user = await requireUser();
   return db.transaction(async (tx) => {
+    const before = opts.readBefore ? await opts.readBefore(tx) : opts.before ?? null;
     const result = await opts.mutate(tx);
     await tx.insert(auditLogs).values({
       actorId: user.id,
@@ -56,7 +61,7 @@ export async function auditedMutation<T>(opts: {
       action: opts.action,
       entity: opts.entity,
       entityId: opts.entityId ?? null,
-      before: opts.before ?? null,
+      before,
       after: opts.describeAfter ? opts.describeAfter(result) : null,
       metadata: opts.metadata ?? null,
     });

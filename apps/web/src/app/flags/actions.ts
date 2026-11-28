@@ -24,7 +24,13 @@ export async function toggleFlag(formData: FormData) {
     action: "feature_flag.toggled",
     entity: "feature_flag",
     entityId: flag.id,
-    before: { enabled: flag.enabled },
+    readBefore: async (tx) => {
+      const [row] = await tx
+        .select({ enabled: featureFlags.enabled })
+        .from(featureFlags)
+        .where(eq(featureFlags.id, flag.id));
+      return { enabled: row?.enabled };
+    },
     mutate: async (tx) => {
       await tx
         .update(featureFlags)
@@ -56,7 +62,13 @@ export async function updateRollout(formData: FormData) {
     action: "feature_flag.rollout_updated",
     entity: "feature_flag",
     entityId: flag.id,
-    before: { rolloutPct: flag.rolloutPct },
+    readBefore: async (tx) => {
+      const [row] = await tx
+        .select({ rolloutPct: featureFlags.rolloutPct })
+        .from(featureFlags)
+        .where(eq(featureFlags.id, flag.id));
+      return { rolloutPct: row?.rolloutPct };
+    },
     mutate: async (tx) => {
       await tx
         .update(featureFlags)

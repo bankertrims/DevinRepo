@@ -47,7 +47,13 @@ export async function setCaseStatus(
       action: `kyc.case.${decision}`,
       entity: "kyc_case",
       entityId: caseId,
-      before: { status: kase.status },
+      readBefore: async (tx) => {
+        const [row] = await tx
+          .select({ status: kycCases.status })
+          .from(kycCases)
+          .where(eq(kycCases.id, caseId));
+        return { status: row?.status };
+      },
       mutate: (tx) =>
         tx
           .update(kycCases)
@@ -120,7 +126,13 @@ export async function assignReviewer(
       action: "kyc.case.assigned",
       entity: "kyc_case",
       entityId: caseId,
-      before: { assignedReviewerId: kase.assignedReviewerId },
+      readBefore: async (tx) => {
+        const [row] = await tx
+          .select({ assignedReviewerId: kycCases.assignedReviewerId })
+          .from(kycCases)
+          .where(eq(kycCases.id, caseId));
+        return { assignedReviewerId: row?.assignedReviewerId };
+      },
       mutate: (tx) =>
         tx
           .update(kycCases)
