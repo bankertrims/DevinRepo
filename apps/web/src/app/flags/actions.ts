@@ -16,7 +16,9 @@ async function loadFlag(id: string) {
 
 export async function toggleFlag(formData: FormData) {
   await requireRole("admin");
+  const desired = String(formData.get("enabled")) === "true";
   const flag = await loadFlag(String(formData.get("id") ?? ""));
+  if (flag.enabled === desired) return;
 
   await auditedMutation({
     action: "feature_flag.toggled",
@@ -26,9 +28,9 @@ export async function toggleFlag(formData: FormData) {
     mutate: async () => {
       await db
         .update(featureFlags)
-        .set({ enabled: !flag.enabled, updatedAt: new Date() })
+        .set({ enabled: desired, updatedAt: new Date() })
         .where(eq(featureFlags.id, flag.id));
-      return !flag.enabled;
+      return desired;
     },
     describeAfter: (enabled) => ({ enabled }),
   });

@@ -54,6 +54,11 @@ export default async function FlagsPage() {
                 <>
                   <form action={toggleFlag} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={flag.id} />
+                    <input
+                      type="hidden"
+                      name="enabled"
+                      value={String(!flag.enabled)}
+                    />
                     <button
                       type="submit"
                       role="switch"
