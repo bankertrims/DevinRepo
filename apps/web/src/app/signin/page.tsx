@@ -64,12 +64,14 @@ export default function SignInPage() {
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
-          <div className="mt-5 rounded-lg border bg-muted/60 p-3 text-xs text-muted-foreground">
-            <p className="mb-1 font-medium text-foreground">Demo accounts</p>
-            <p>admin@demo.dev / admin123 — admin</p>
-            <p>reviewer@demo.dev / reviewer123 — reviewer</p>
-            <p>viewer@demo.dev / viewer123 — viewer</p>
-          </div>
+          {process.env.NODE_ENV !== "production" && (
+            <div className="mt-5 rounded-lg border bg-muted/60 p-3 text-xs text-muted-foreground">
+              <p className="mb-1 font-medium text-foreground">Demo accounts</p>
+              <p>admin@demo.dev / admin123 — admin</p>
+              <p>reviewer@demo.dev / reviewer123 — reviewer</p>
+              <p>viewer@demo.dev / viewer123 — viewer</p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
