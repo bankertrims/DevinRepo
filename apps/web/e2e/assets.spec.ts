@@ -13,9 +13,14 @@ test("stat cards match the database", async ({ page }) => {
 
   await signIn(page, USERS.viewer.email, USERS.viewer.password);
   await page.goto("/assets");
-  await expect(page.getByText(String(stats.total), { exact: true })).toBeVisible();
-  await expect(page.getByText(String(stats.assigned), { exact: true })).toBeVisible();
-  await expect(page.getByText(String(stats.available), { exact: true })).toBeVisible();
+  // Bind each number to its card label — a label/value swap must fail.
+  const card = (label: string) =>
+    page.locator("div.rounded-xl.border", {
+      has: page.locator(`p.uppercase:text-is("${label}")`),
+    });
+  await expect(card("Total assets")).toContainText(String(stats.total));
+  await expect(card("Assigned")).toContainText(String(stats.assigned));
+  await expect(card("Available")).toContainText(String(stats.available));
 });
 
 test("type filter narrows the inventory table", async ({ page }) => {
@@ -47,8 +52,14 @@ test("whitespace-only assignee is dropped without breaking the page", async ({ p
   // Spaces pass the browser's `required` check; the server must drop it
   // silently — no mutation, no error screen, form unchanged.
   await row.getByPlaceholder(/assign to/i).fill("   ");
+  // Prove the server actually received and processed the action (HTTP 200);
+  // otherwise the zero-write assertions below would be vacuous.
+  const responsePromise = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/assets",
+  );
   await row.getByRole("button", { name: /^assign$/i }).click();
-  await page.waitForTimeout(1000);
+  const response = await responsePromise;
+  expect(response.status()).toBe(200);
   await expect(row.getByPlaceholder(/assign to/i)).toBeVisible();
   await expect(row).toContainText("Available");
 
@@ -124,30 +135,42 @@ test("admin retires an assigned asset — audit shows cleared assignee", async (
 
 test("viewer has no action controls and a crafted POST is rejected server-side", async ({ page, browser }) => {
   const client = sql();
+  // SSR HTML renders only the first table page (15 newest rows), so the
+  // target must come from that window for its form to appear in the markup.
+  // Any non-retired asset carries a Retire form.
   const target = await client`
-    select id, serial_number from assets
-    where status = 'available' order by created_at desc limit 1`;
-  expect(target.length).toBe(1);
+    select id, serial_number, status from (
+      select id, serial_number, status from assets order by created_at desc limit 15
+    ) page1 where status <> 'retired' limit 1`;
+  test.skip(target.length === 0, "no non-retired asset on the first table page");
   const assetId = target[0].id as string;
-  const serial = target[0].serial_number as string;
+  const initialStatus = target[0].status as string;
   await client.end();
 
-  // Admin renders the form; capture the exact hidden fields a no-JS browser
-  // would submit for this asset's retire action.
+  // Admin renders the page; capture the exact hidden fields a no-JS browser
+  // would submit for this asset's retire action. Parsed from the raw SSR
+  // HTML: hydration strips these progressive-enhancement inputs from the
+  // live DOM, so DOM extraction is unreliable.
   const adminCtx = await browser.newContext();
   const adminPage = await adminCtx.newPage();
   await signIn(adminPage, USERS.admin.email, USERS.admin.password);
-  await adminPage.goto("/assets");
-  await adminPage.getByPlaceholder(/search/i).fill(serial);
-  const adminRow = adminPage.locator("tbody tr", { hasText: serial }).first();
-  const retireForm = adminRow.locator("form", { hasText: "Retire" });
-  const hidden: [string, string][] = await retireForm
-    .locator('input[type="hidden"]')
-    .evaluateAll((els) =>
-      els.map((e) => [(e as HTMLInputElement).name, (e as HTMLInputElement).value]),
+  const html = await (await adminCtx.request.get("/assets")).text();
+  const unescapeHtml = (s: string) =>
+    s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  let fields: Record<string, string> | null = null;
+  for (const form of html.match(/<form[\s\S]*?<\/form>/g) ?? []) {
+    if (form.includes('name="assignedTo"') || !form.includes("Retire")) continue;
+    const entries = [...form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?\s*\/?>/g)].map(
+      (m) => [m[1], unescapeHtml(m[2] ?? "")] as [string, string],
     );
-  expect(hidden.length).toBeGreaterThan(0);
-  const fields = Object.fromEntries(hidden);
+    // Bound-action encoding: $ACTION_<i>:1 holds the JSON array of bound args.
+    const boundArgs = entries.find(([n]) => n.endsWith(":1"))?.[1] ?? "";
+    if (boundArgs.includes(assetId)) {
+      fields = Object.fromEntries(entries);
+      break;
+    }
+  }
+  if (!fields) throw new Error("Retire form for the target asset not found in SSR HTML");
 
   // Viewer never sees the controls.
   await signIn(page, USERS.viewer.email, USERS.viewer.password);
@@ -159,8 +182,8 @@ test("viewer has no action controls and a crafted POST is rejected server-side",
   const rejected = await page.request.post("/assets", { multipart: fields });
   expect(rejected.status()).toBeGreaterThanOrEqual(400);
   const client2 = sql();
-  const stillAvailable = await client2`select status from assets where id = ${assetId}`;
-  expect(stillAvailable[0].status).toBe("available");
+  const unchanged = await client2`select status from assets where id = ${assetId}`;
+  expect(unchanged[0].status).toBe(initialStatus);
   const noAudit = await client2`
     select count(*)::int as c from audit_logs
     where action = 'asset.retired' and entity_id = ${assetId}`;
