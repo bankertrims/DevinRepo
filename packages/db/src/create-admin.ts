@@ -23,7 +23,9 @@ async function main() {
     if (existing.length > 0) throw new Error(`User ${email} already exists; refusing to overwrite.`);
     const [user] = await tx
       .insert(users)
-      .values({ email, name, passwordHash: bcrypt.hashSync(password, 12), role: "admin" })
+      // Cost 10 matches seeded users and the dummy hash sign-in compares
+      // unknown emails against, so timing doesn't reveal provisioned accounts.
+      .values({ email, name, passwordHash: bcrypt.hashSync(password, 10), role: "admin" })
       .returning();
     await tx.insert(auditLogs).values({
       actorId: null,
