@@ -7,32 +7,10 @@ export type AuditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Platform audit layer — mirrors Power Apps' built-in Dataverse auditing.
- * Every mutation in every app funnels through `audit()` so there is a single
- * table answering who/when/what for any change.
- */
-export async function audit(entry: {
-  actorId?: string | null;
-  actorEmail?: string | null;
-  action: string;
-  entity: string;
-  entityId?: string | null;
-  before?: Json;
-  after?: Json;
-  metadata?: Json;
-}) {
-  await db.insert(auditLogs).values({
-    actorId: entry.actorId ?? null,
-    actorEmail: entry.actorEmail ?? null,
-    action: entry.action,
-    entity: entry.entity,
-    entityId: entry.entityId ?? null,
-    before: entry.before ?? null,
-    after: entry.after ?? null,
-    metadata: entry.metadata ?? null,
-  });
-}
-
-/**
+ * Every mutation in every app goes through `auditedMutation()` (directly or via
+ * `createFormAction()` in ./form.ts) so there is a single table answering
+ * who/when/what for any change.
+ *
  * Wrap a mutation so the audit record is written atomically with the change:
  * both run in ONE Postgres transaction, so a mutation can never land without
  * its audit row (and vice versa). `mutate` receives the transaction handle —
