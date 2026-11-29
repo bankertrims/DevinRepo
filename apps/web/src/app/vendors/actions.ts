@@ -16,7 +16,9 @@ type Decision = z.infer<typeof decisionSchema>["decision"];
 
 const noteSchema = z.object({
   id: z.string().uuid(),
-  note: z.string().trim().min(1, "Required").max(1000, "1000 characters max"),
+  note: z.string().transform((s) => s.replace(/\r\n?/g, "\n")).pipe(
+    z.string().trim().min(1, "Required").max(1000, "1000 characters max"),
+  ),
 });
 
 function toMessage(e: unknown): string {
