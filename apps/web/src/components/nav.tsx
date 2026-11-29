@@ -11,6 +11,7 @@ const links = [
   { href: "/kyc", label: "KYC Queue" },
   { href: "/refunds", label: "Refunds" },
   { href: "/vendors", label: "Vendors" },
+  { href: "/assets", label: "Assets" },
   { href: "/flags", label: "Feature Flags" },
   { href: "/audit", label: "Audit Log" },
 ];

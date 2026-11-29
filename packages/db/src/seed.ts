@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { db } from "./index";
-import { users, kycCases, refunds, vendors, featureFlags, auditLogs } from "./schema";
+import { users, kycCases, refunds, vendors, featureFlags, assets, auditLogs } from "./schema";
 
 // Deterministic PRNG so reseeds are stable
 let seedNum = 42;
@@ -21,6 +21,12 @@ function after(base: Date, maxDays: number) {
   const d = new Date(base);
   d.setTime(d.getTime() + Math.floor(rand() * maxDays * 24 * 3600 * 1000) + 60000);
   return d > new Date() ? new Date() : d;
+}
+// a timestamp strictly before `base`, within `maxDays` days
+function before(base: Date, maxDays: number) {
+  const d = new Date(base);
+  d.setTime(d.getTime() - Math.floor(rand() * maxDays * 24 * 3600 * 1000) - 60000);
+  return d;
 }
 
 const FIRST = [
@@ -101,6 +107,52 @@ const VENDOR_PENDING_NOTES = [
   "Security questionnaire sent; awaiting response.",
 ];
 
+const ASSET_CATALOG = {
+  laptop: [
+    "MacBook Pro 14\"",
+    "MacBook Air 15\"",
+    "Dell XPS 13",
+    "ThinkPad X1 Carbon",
+    "HP EliteBook 840",
+  ],
+  monitor: [
+    "Dell UltraSharp 27\"",
+    "LG UltraFine 32\"",
+    "Samsung Odyssey G7",
+    "BenQ PD2705Q",
+  ],
+  peripheral: [
+    "Logitech MX Master 3S",
+    "Apple Magic Keyboard",
+    "CalDigit TS4 Dock",
+    "Jabra Evolve2 65",
+    "Logitech Brio 4K",
+  ],
+  other: ["YubiKey 5C NFC", "iPad Pro 11\"", "Poly Sync 20", "Wacom Intuos Pro"],
+} as const;
+const ASSET_TYPES = [
+  "laptop",
+  "laptop",
+  "laptop",
+  "monitor",
+  "monitor",
+  "peripheral",
+  "peripheral",
+  "other",
+] as const;
+const ASSET_TYPE_PREFIX = { laptop: "LT", monitor: "MN", peripheral: "PH", other: "OT" } as const;
+const ASSET_STATUSES = [
+  "available",
+  "available",
+  "available",
+  "assigned",
+  "assigned",
+  "assigned",
+  "assigned",
+  "retired",
+  "retired",
+] as const;
+
 const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 // Demo seed wipes every table (incl. audit_logs) and inserts fixed-password
@@ -132,6 +184,7 @@ async function main() {
     await tx.delete(refunds);
     await tx.delete(vendors);
     await tx.delete(featureFlags);
+    await tx.delete(assets);
     await tx.delete(users);
 
     console.log("Seeding users...");
@@ -204,6 +257,58 @@ async function main() {
       { key: "refunds.customer_portal", description: "Self-serve refund status portal for customers", enabled: false, rolloutPct: 5, environment: "production" },
     ];
     const insertedFlags = await tx.insert(featureFlags).values(flagRows).returning();
+
+    console.log("Seeding assets...");
+    // Each asset enters inventory as `available`; later lifecycle events
+    // (assign/retire) are dated strictly after creation and reflected in
+    // updatedAt, so the audit trail never contradicts the row state.
+    type AssetLifecycle = {
+      assignedAt?: Date;
+      retiredAt?: Date;
+      assigneeBeforeRetire?: string;
+    };
+    const nowMs = Date.now();
+    const assetRows = Array.from({ length: 30 }, (_, i) => {
+      const type = pick(ASSET_TYPES);
+      const status = pick(ASSET_STATUSES);
+      const created = daysAgo(Math.floor(rand() * 240));
+      // Scale event windows to the time since creation so chained lifecycle
+      // events stay strictly ordered instead of clamping onto "now".
+      const headroom = Math.max(1, Math.floor((nowMs - created.getTime()) / 86400000));
+      const lifecycle: AssetLifecycle = {};
+      let assignedTo: string | null = null;
+      let updatedAt = created;
+      if (status === "assigned") {
+        assignedTo = `${pick(FIRST)} ${pick(LAST)}`;
+        lifecycle.assignedAt = after(created, Math.max(1, Math.floor(headroom * 0.6)));
+        updatedAt = lifecycle.assignedAt;
+      } else if (status === "retired") {
+        // Some retired assets were assigned first; retiring clears assignee.
+        if (rand() < 0.6) {
+          lifecycle.assigneeBeforeRetire = `${pick(FIRST)} ${pick(LAST)}`;
+          lifecycle.assignedAt = after(created, Math.max(1, Math.floor(headroom * 0.4)));
+          lifecycle.retiredAt = after(lifecycle.assignedAt, Math.max(1, Math.floor(headroom * 0.4)));
+        } else {
+          lifecycle.retiredAt = after(created, Math.max(1, Math.floor(headroom * 0.6)));
+        }
+        updatedAt = lifecycle.retiredAt!;
+      }
+      return {
+        name: pick(ASSET_CATALOG[type]),
+        type,
+        status,
+        assignedTo,
+        serialNumber: `${ASSET_TYPE_PREFIX[type]}-${2022 + Math.floor(rand() * 3)}-${String(1000 + i)}`,
+        purchaseDate: before(created, 120),
+        createdAt: created,
+        updatedAt,
+        lifecycle,
+      };
+    });
+    const insertedAssets = await tx
+      .insert(assets)
+      .values(assetRows.map(({ lifecycle: _omit, ...row }) => row))
+      .returning();
 
     console.log("Seeding audit history...");
     const auditRows: (typeof auditLogs.$inferInsert)[] = [];
@@ -377,9 +482,64 @@ async function main() {
       }
     });
 
+    for (const [i, a] of insertedAssets.entries()) {
+      const lc = assetRows[i].lifecycle;
+      auditRows.push({
+        actorId: admin.id,
+        actorEmail: admin.email,
+        action: "asset.created",
+        entity: "asset",
+        entityId: a.id,
+        before: null,
+        after: { name: a.name, type: a.type, serialNumber: a.serialNumber, status: "available" },
+        createdAt: a.createdAt,
+      });
+      // Assign/retire are gated to admin+reviewer, so only those roles act.
+      const assetActor = () => pick([admin, reviewer1, reviewer2]);
+      if (lc.assigneeBeforeRetire) {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.assigned",
+          entity: "asset",
+          entityId: a.id,
+          before: { status: "available", assignedTo: null },
+          after: { status: "assigned", assignedTo: lc.assigneeBeforeRetire },
+          createdAt: lc.assignedAt!,
+        });
+      }
+      if (a.status === "assigned") {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.assigned",
+          entity: "asset",
+          entityId: a.id,
+          before: { status: "available", assignedTo: null },
+          after: { status: "assigned", assignedTo: a.assignedTo },
+          createdAt: lc.assignedAt!,
+        });
+      } else if (a.status === "retired") {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.retired",
+          entity: "asset",
+          entityId: a.id,
+          before: lc.assigneeBeforeRetire
+            ? { status: "assigned", assignedTo: lc.assigneeBeforeRetire }
+            : { status: "available", assignedTo: null },
+          after: { status: "retired", assignedTo: null },
+          createdAt: lc.retiredAt!,
+        });
+      }
+    }
     await tx.insert(auditLogs).values(auditRows);
 
-    return `Done: 4 users, ${insertedCases.length} KYC cases, ${insertedRefunds.length} refunds, ${insertedVendors.length} vendors, ${insertedFlags.length} flags, ${auditRows.length} audit entries.`;
+    return `Done: 4 users, ${insertedCases.length} KYC cases, ${insertedRefunds.length} refunds, ${insertedVendors.length} vendors, ${insertedFlags.length} flags, ${insertedAssets.length} assets, ${auditRows.length} audit entries.`;
   });
   console.log(summary);
   console.log("Logins: admin@demo.dev/admin123, reviewer@demo.dev/reviewer123, viewer@demo.dev/viewer123");
