@@ -19,7 +19,7 @@ export default async function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         {session?.user && <Nav userName={session.user.name} role={session.user.role} />}
-        <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+        <main className="console-main">{children}</main>
       </body>
     </html>
   );

@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type ColumnDef } from "@/platform/data-table";
 import { approveRefund, denyRefund } from "./actions";
+import { useState } from "react";
+import { useFormStatus } from "react-dom";
+import { ArrowUpRight, Check } from "lucide-react";
 
 export type RefundRow = {
   id: string;
@@ -28,6 +31,13 @@ function fmtAmount(amount: string, currency: string) {
   );
 }
 
+function DecisionButton({ deny = false }: { deny?: boolean }) {
+  const { pending } = useFormStatus();
+  return <Button type="submit" size="sm" variant={deny ? "outline" : "default"} disabled={pending}>
+    {!deny && <Check size={14} aria-hidden="true"/>}{deny ? "Deny" : "Approve"}
+  </Button>;
+}
+
 export function RefundsTable({
   rows,
   canAct,
@@ -35,11 +45,14 @@ export function RefundsTable({
   rows: RefundRow[];
   canAct: boolean;
 }) {
+  const [selected, select] = useState<string | null>(null);
   const columns: ColumnDef<RefundRow>[] = [
     {
       key: "customer",
       header: "Customer",
-      cell: (r) => <span className="font-medium">{r.customerName}</span>,
+      cell: (r) => <button type="button" aria-pressed={selected === r.id} className="inline-flex items-center gap-2 text-left font-semibold hover:text-primary" onClick={() => select(r.id)}>
+        {r.customerName}<ArrowUpRight size={13} className="text-muted-foreground" aria-hidden="true"/>
+      </button>,
       sortValue: (r) => r.customerName,
     },
     {
@@ -82,47 +95,29 @@ export function RefundsTable({
     },
   ];
 
-  if (canAct) {
-    columns.push({
-      key: "actions",
-      header: "Actions",
-      // Fixed-size shell whether or not the row has buttons, so a row losing
-      // its Approve/Deny controls can't shrink its height or reflow the
-      // column width and shift neighboring rows.
-      cell: (r) => (
-        <div
-          className="flex h-8 w-[8.5rem] items-center gap-1.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {r.status === "pending" && (
-            <>
-              <form action={approveRefund.bind(null, r.id)}>
-                <Button type="submit" size="sm">
-                  Approve
-                </Button>
-              </form>
-              <form action={denyRefund.bind(null, r.id)}>
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="outline"
-                  className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                >
-                  Deny
-                </Button>
-              </form>
-            </>
-          )}
-        </div>
-      ),
-    });
-  }
-
   return (
     <DataTable
       columns={columns}
       rows={rows}
       rowKey={(r) => r.id}
+      selectedKey={selected}
+      onRowClick={(r) => select(r.id)}
+      pageFooter={(visible) => {
+        const current = visible.find((r) => r.id === selected);
+        return <section className="decision-dock" aria-label="Refund decision">
+          <div aria-live="polite" className="min-w-0">
+            <div className="instrument-label">{current ? `Selected · RF-${current.id.slice(0, 8)}` : "Decision bar"}</div>
+            <div className="mt-1 font-semibold">{current ? current.customerName : "Select a refund"} <span className="text-sm font-normal text-muted-foreground">{current ? ` / ${current.reason}` : "to see the request and its status."}</span></div>
+          </div>
+          {current && <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono">{fmtAmount(current.amount, current.currency)} <small>{current.currency}</small></span>
+            {canAct && current.status === "pending" ? <>
+              <form action={approveRefund.bind(null, current.id)}><DecisionButton/></form>
+              <form action={denyRefund.bind(null, current.id)}><DecisionButton deny/></form>
+            </> : <Badge className="capitalize" variant={statusVariant[current.status]}>{current.status}</Badge>}
+          </div>}
+        </section>;
+      }}
       searchText={(r) => r.customerName}
       pageSize={15}
       emptyMessage="No refunds match the current filters."

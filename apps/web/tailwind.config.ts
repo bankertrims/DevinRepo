@@ -1,4 +1,7 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
+
+const tones = ["slate", "zinc", "amber", "emerald", "red", "violet", "blue", "sky", "indigo"] as const;
 
 const config: Config = {
   content: [
@@ -9,6 +12,12 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      textColor: Object.fromEntries(tones.map((tone) => [tone, {
+        500: colors[tone][300], 600: colors[tone][300], 700: colors[tone][200],
+      }])),
+      backgroundColor: Object.fromEntries(tones.map((tone) => [tone, {
+        50: colors[tone][950], 100: colors[tone][950], 200: colors[tone][700], 300: colors[tone][600],
+      }])),
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

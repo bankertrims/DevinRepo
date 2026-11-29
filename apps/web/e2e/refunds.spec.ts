@@ -21,7 +21,7 @@ test("approving a refund keeps neighbor order and row positions stable", async (
   const client = sql();
   const target = await client`
     select id, customer_name, amount, currency from refunds
-    where status = 'pending' order by created_at desc limit 1`;
+    where status = 'pending' order by created_at desc, id desc limit 1`;
   expect(target.length).toBe(1);
   const customerName = target[0].customer_name as string;
   const amountText = new Intl.NumberFormat("en-US", {
@@ -57,7 +57,8 @@ test("approving a refund keeps neighbor order and row positions stable", async (
     .filter({ hasText: customerName })
     .filter({ hasText: amountText })
     .first();
-  await targetRow.getByRole("button", { name: /^approve$/i }).click();
+  await targetRow.getByRole("button", { name: customerName, exact: true }).click();
+  await page.getByRole("region", { name: "Refund decision" }).getByRole("button", { name: /^approve$/i }).click();
   await expect(
     targetRow.getByText("Approved", { exact: true }),
   ).toBeVisible();
@@ -73,7 +74,7 @@ test("approving a refund keeps neighbor order and row positions stable", async (
 test("approve is audited and the double-approve guard holds", async ({ page }) => {
   const client = sql();
   const target = await client`
-    select id, customer_name from refunds where status = 'pending' order by created_at desc limit 1`;
+    select id, customer_name from refunds where status = 'pending' order by created_at desc, id desc limit 1`;
   expect(target.length).toBe(1);
   const refundId = target[0].id as string;
   const customerName = target[0].customer_name as string;
@@ -82,13 +83,28 @@ test("approve is audited and the double-approve guard holds", async ({ page }) =
   await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
   await page.goto("/refunds");
 
-  const row = page.locator("tbody tr", { hasText: customerName }).first();
-  await row.getByRole("button", { name: /^approve$/i }).click();
-  await expect(row.getByRole("button", { name: /^approve$/i })).toHaveCount(0);
+  const row = page.locator("tbody tr", { hasText: customerName }).filter({hasText:"Pending"}).first();
+  await row.getByRole("button").click();
+  const decision = page.getByRole("region", { name: "Refund decision" });
+  await expect(decision).toContainText(refundId.slice(0, 8));
+  await decision.getByRole("button", { name: /^approve$/i }).click();
+  await expect(decision.getByRole("button", { name: /^approve$/i })).toHaveCount(0);
 
   const client2 = sql();
   const audit = await expectAuditRow(client2, "refund.approved", refundId, USERS.reviewer.email);
   expect(audit.before.status).toBe("pending");
   expect(audit.after.status).toBe("approved");
   await client2.end();
+});
+
+test("the decision bar cannot act on a filtered-out request", async ({ page }) => {
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+  await page.locator("tbody tr").first().getByRole("button").click();
+  const bar = page.getByRole("region", { name: "Refund decision" });
+  await expect(bar.getByRole("button", { name: "Deny" })).toBeVisible();
+  await page.getByLabel("Filter by Status").selectOption("approved");
+  await expect(bar).toContainText("Select a refund");
+  await expect(bar.getByRole("button")).toHaveCount(0);
 });

@@ -30,6 +30,9 @@ test("viewer is read-only across all apps", async ({ page }) => {
   await expect(page.locator('[role="switch"]')).toHaveCount(0);
 
   await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+  await page.locator("tbody tr").first().getByRole("button").click();
+  await expect(page.getByRole("region", { name: "Refund decision" })).toContainText("Selected");
   await expect(page.getByRole("button", { name: /^approve$/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^deny$/i })).toHaveCount(0);
 });
