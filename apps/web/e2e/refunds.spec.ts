@@ -181,3 +181,31 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+test("a growing decision bar keeps the selected refund visible without another Tab", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+
+  const customer = page.locator("tbody tr").first().getByRole("button");
+  const dock = page.getByRole("region", { name: "Refund decision" });
+  await customer.focus();
+  // Let scrolling triggered by the initial focus finish before testing resize alone.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  const measure = () => dock.evaluate((bar) => {
+    const { top, height } = bar.getBoundingClientRect();
+    return { height, gap: top - document.activeElement!.getBoundingClientRect().bottom };
+  });
+  const before = await measure();
+  // Leave the focused row just clear of the collapsed bar, where wrapping would cover it.
+  const initialGap = 8;
+  await page.evaluate((dy) => window.scrollBy(0, dy), initialGap - before.gap);
+  await expect.poll(async () => Math.abs((await measure()).gap - initialGap)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press("Enter");
+  await expect(customer).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await measure()).height).toBeGreaterThan(before.height + initialGap);
+  await expect.poll(async () => (await measure()).gap).toBeGreaterThanOrEqual(4);
+  await expect(customer).toBeFocused();
+});
