@@ -27,22 +27,19 @@ Power Apps lets makers change workflows without waiting for an engineering relea
 For each year, compare **stay** (actual Microsoft renewal + maker/admin/support work) with **replace** (remaining Microsoft licensing + Devin subscription and usage + hosting/database + engineering review, maintenance, on-call and security). Charge build, migration, training and dual-run once at the time incurred; do not double-count engineer hours as both salary and opportunity cost. Report roadmap capacity displaced alongside the dollar figure. Do not include the ten proposed tools on either side.
 
 - **Known:** the client reports $250,000/year of Power Apps spend. The invoice may bundle entitlements still needed after migration. A fourth app for already-licensed users need not add a license.
-- **Evidence to collect:** Finance obtains retain/retire quotes and effective dates, including flows, capacity and connectors. Engineering logs build, review, support and integration hours at loaded rates. Infra and Security quote their operating costs. An admin reconciles Devin subscription and metered usage to billing; include seats only once. Do not estimate Devin dollars from wall-clock time or ACUs.
+- **Evidence to collect:** Finance obtains retain/retire quotes and effective dates, including flows, capacity and connectors. Engineering logs build, review, support and integration hours at loaded rates. Infra and Security quote their operating costs. Confirm the actual Devin quote before committing.
 
-### Pilot scorecard: measure agent effort, then price the outcome
+### Finance decision: pilot now, full rollout only after proof
 
-The proposed **ten builders × $200 per month = $2,000/month** ($24,000 annualized only if continued for twelve months). This is a project allowance, not a Devin quote, pooled entitlement or promised amount of compute. The running apps do not need Devin seats for operators.
+| Proposed Devin budget | Pilot: 10 engineers | Full rollout: 60 engineers total |
+|---|---:|---:|
+| Per month at $200 per engineer | $2,000 | $12,000 |
+| Three months | $6,000 | $36,000 |
+| Annualized at that staffing level | $24,000 | $144,000 |
 
-| Capture | How Finance should use it |
-|---|---|
-| Session ID, app, work type, accepted change ID and date | Tag parent and child sessions; count each once. Include failed, retried and abandoned work. Start with a refund approval-rule change, its review and its tests. |
-| Agent Compute Units, **if the contract meters ACUs** | ACUs measure agent work; context gathering, execution and rework affect consumption. Sleeping uses none; waiting on tests generally adds only VM overhead. Sum the period’s attributable ACUs per work type and divide by operator-accepted changes of that type. With no accepted changes, show usage and zero deliveries, not a ratio. |
-| Subscription allocation and actual billed usage in dollars | Reconcile the ledger with the invoice, including commitments or overage where applicable. Do not confuse a zero overage with a free build, double-count included usage, or convert ACUs to dollars. On a dollar-metered plan, use the dollar statement directly. |
-| Loaded engineer hours, support burden, elapsed delivery time and outcome | Compare accepted first builds to first builds; compare later rule changes to similar changes. Report total attributable billed dollars plus loaded hours per accepted change. Do not extrapolate one app’s complexity to the next ten. |
+Request only **$6,000 for a proposed three-month pilot**. Rebuild the three workflows, compare decisions alongside Power Apps and rehearse rollback. Three months is a funding checkpoint, not a promise that every app will be ready to retire.
 
-At the first monthly checkpoint, compare billed Devin spend to the approved budget. Review retries, unexpected integration work and operator acceptance before authorizing further spend; do not auto-expand seats. The prototype session reports do not supply billed dollars.
-
-For the **$100,000 annual savings target**, compare the recurring cost of staying with the recurring cost of operating the replacements, using the actual renewal reduction and allocated Devin, labor and operating costs. Report total year-one cash and loaded labor separately from post-renewal savings and three-year total cost. Reprice the wider rollout before onboarding the other 50.
+If all three pass and Finance confirms the cost case, add the remaining 50 engineers for the next ten apps. The full rollout includes the pilot engineers and adds **$10,000/month**, not another $12,000. These are planning budgets, not vendor quotes. Training, engineer time, hosting, migration, support and remaining Microsoft licensing are outside the Devin budget.
 
 ## Sources and client discovery
 
@@ -50,4 +47,4 @@ For the **$100,000 annual savings target**, compare the recurring cost of stayin
 - [Licensing FAQ](https://learn.microsoft.com/en-us/power-platform/admin/powerapps-flow-licensing-faq) and [tenant inventory](https://learn.microsoft.com/en-us/power-platform/admin/power-platform-inventory): ask which users, connectors and flows still need licenses after all three retire.
 - [Canvas Git integration](https://learn.microsoft.com/en-us/power-platform/alm/git-integration/canvas-apps-git-integration) and [Test Studio](https://learn.microsoft.com/en-us/power-apps/maker/canvas-apps/test-studio): compare the client's actual release process, not maker versus operator screenshots.
 - [Dataverse auditing](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing) and [connector policies](https://learn.microsoft.com/en-us/power-platform/admin/dlp-connector-classification): map which managed controls need an engineering owner.
-- [How Devin meters usage](https://docs.devin.ai/admin/billing/usage), [session insights](https://docs.devin.ai/product-guides/session-insights#acu-usage) and [account consumption](https://app.devin.ai/settings/analytics?tab=consumption): confirm the client's meter, quote and actual billed dollars with the admin.
+- [Devin account plans](https://app.devin.ai/settings/plans): confirm the client's commercial terms with its admin.
