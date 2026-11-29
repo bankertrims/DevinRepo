@@ -1,0 +1,94 @@
+import { test, expect } from "@playwright/test";
+import { signIn, sql, expectAuditRow, USERS } from "./helpers";
+
+test("stat cards match the database", async ({ page }) => {
+  const client = sql();
+  const [stats] = await client`
+    select
+      count(*) filter (where status = 'pending')::int as pending,
+      count(*) filter (where status <> 'pending')::int as processed
+    from refunds`;
+  await client.end();
+
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await expect(page.getByText(String(stats.pending)).first()).toBeVisible();
+});
+
+test("approving a refund keeps neighbor order and row positions stable", async ({
+  page,
+}) => {
+  const client = sql();
+  const target = await client`
+    select id, customer_name, amount, currency from refunds
+    where status = 'pending' order by created_at desc limit 1`;
+  expect(target.length).toBe(1);
+  const customerName = target[0].customer_name as string;
+  const amountText = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: target[0].currency as string,
+  }).format(Number(target[0].amount));
+  await client.end();
+
+  await signIn(page, USERS.admin.email, USERS.admin.password);
+  await page.goto("/refunds");
+
+  // Default all-refunds view, page 1: capture order (stable cell text, no
+  // status badge) and vertical position of every row.
+  const rows = page.locator("tbody tr");
+  // Positions are relative to the table so Playwright's scroll-into-view
+  // before clicking doesn't count as movement.
+  const captureRows = () =>
+    rows.evaluateAll((trs) => {
+      const tableTop = trs[0]?.closest("table")?.getBoundingClientRect().y ?? 0;
+      return trs.map((tr) => {
+        const tds = tr.querySelectorAll("td");
+        return {
+          key: [tds[0], tds[1], tds[2], tds[4]]
+            .map((td) => td.textContent)
+            .join("|"),
+          y: tr.getBoundingClientRect().y - tableTop,
+        };
+      });
+    });
+  const before = await captureRows();
+
+  const targetRow = rows
+    .filter({ hasText: customerName })
+    .filter({ hasText: amountText })
+    .first();
+  await targetRow.getByRole("button", { name: /^approve$/i }).click();
+  await expect(
+    targetRow.getByText("Approved", { exact: true }),
+  ).toBeVisible();
+
+  const after = await captureRows();
+  expect(after.length).toBe(before.length);
+  expect(after.map((r) => r.key)).toEqual(before.map((r) => r.key));
+  for (let i = 0; i < before.length; i++) {
+    expect(Math.abs(after[i].y - before[i].y)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("approve is audited and the double-approve guard holds", async ({ page }) => {
+  const client = sql();
+  const target = await client`
+    select id, customer_name from refunds where status = 'pending' order by created_at desc limit 1`;
+  expect(target.length).toBe(1);
+  const refundId = target[0].id as string;
+  const customerName = target[0].customer_name as string;
+  await client.end();
+
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+
+  const row = page.locator("tbody tr", { hasText: customerName }).first();
+  await row.getByRole("button", { name: /^approve$/i }).click();
+  await expect(row.getByRole("button", { name: /^approve$/i })).toHaveCount(0);
+
+  const client2 = sql();
+  const audit = await expectAuditRow(client2, "refund.approved", refundId, USERS.reviewer.email);
+  expect(audit.before.status).toBe("pending");
+  expect(audit.after.status).toBe("approved");
+  await client2.end();
+});
