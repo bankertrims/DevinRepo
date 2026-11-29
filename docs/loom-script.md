@@ -30,17 +30,11 @@
 
 "Devin Cloud let us build the three workflows in parallel. Devin Review caught the refund race. Devin Security found that a demoted user could retain an old role. And Devin Bots sent Ops a read-only Slack digest of aging cases. The bot reports; a person still decides."
 
-### 08 · Which parts can we replace? | 2:37–3:04
-
-"So what’s replicable? The queues, approval rules and audit trails you just saw. What doesn’t come with Devin is Microsoft’s maker studio, managed connector catalog or tenant-wide governance."
-
-"Here’s where the risk lies. If someone leaves the KYC team on Friday, can they still read a case on Monday? That’s a test we need to pass with your identity system, not ours."
-
-### 09 · What must be true for build to win? | 3:04–3:25
+### 08 · What must be true for build to win? | 2:37–2:58
 
 "For Finance, the first question is what actually comes off your Microsoft renewal. Then count migration, hosting, security and support on the build side. If an engineer takes the pager for refunds, what roadmap work gets pushed back? That belongs in the comparison too."
 
-### 10 · Approve a $6,000 pilot | 3:25–4:10
+### 09 · Approve a $6,000 pilot | 2:58–3:43
 
 "Here’s what I’m asking you to approve: six thousand dollars in Devin budget for a three-month pilot. At our proposed two hundred dollars per engineer per month, ten engineers cost two thousand a month. They’ll rebuild the three apps and compare results with Power Apps."
 
@@ -48,7 +42,7 @@
 
 "That extra ten thousand a month is a separate decision. We’re not asking you to spend it today."
 
-### 11 · Approve ten builders | 4:10–4:40
+### 10 · Approve ten builders | 3:43–4:13
 
 "My recommendation is to build. Give us ten engineers and an owner for each workflow. Compare decisions side by side, resolve mismatches and rehearse rollback before each cutover."
 
