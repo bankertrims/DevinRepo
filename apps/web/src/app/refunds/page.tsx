@@ -56,7 +56,13 @@ export default async function RefundsPage() {
   const canAct =
     session?.user.role === "admin" || session?.user.role === "reviewer";
 
-  const all = await db.select().from(refunds).orderBy(desc(refunds.createdAt));
+  // Tiebreaker on id: seed data ties on createdAt (day granularity), and an
+  // updated row physically moves in the heap — without a stable secondary key
+  // Postgres reorders tied rows after every approve/deny.
+  const all = await db
+    .select()
+    .from(refunds)
+    .orderBy(desc(refunds.createdAt), desc(refunds.id));
 
   const approved = all.filter((r) => r.status === "approved");
   const volumeByCurrency = new Map<string, number>();

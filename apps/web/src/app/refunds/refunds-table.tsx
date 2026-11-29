@@ -86,26 +86,35 @@ export function RefundsTable({
     columns.push({
       key: "actions",
       header: "Actions",
-      cell: (r) =>
-        r.status === "pending" ? (
-          <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <form action={approveRefund.bind(null, r.id)}>
-              <Button type="submit" size="sm">
-                Approve
-              </Button>
-            </form>
-            <form action={denyRefund.bind(null, r.id)}>
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-              >
-                Deny
-              </Button>
-            </form>
-          </div>
-        ) : null,
+      // Fixed-size shell whether or not the row has buttons, so a row losing
+      // its Approve/Deny controls can't shrink its height or reflow the
+      // column width and shift neighboring rows.
+      cell: (r) => (
+        <div
+          className="flex h-8 w-[8.5rem] items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {r.status === "pending" && (
+            <>
+              <form action={approveRefund.bind(null, r.id)}>
+                <Button type="submit" size="sm">
+                  Approve
+                </Button>
+              </form>
+              <form action={denyRefund.bind(null, r.id)}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="outline"
+                  className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  Deny
+                </Button>
+              </form>
+            </>
+          )}
+        </div>
+      ),
     });
   }
 
