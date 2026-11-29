@@ -30,6 +30,20 @@ For each year, compare **stay** (actual Microsoft renewal + maker/admin/support 
 - **Example, not a forecast:** if Finance can remove half that bill only after six months, the license reduction over three years is $125,000 × 2.5 = **$312,500**. If all additional build and operating costs versus staying are lower than that, build is cheaper. If renewal cannot change, the license saving is zero.
 - **Evidence to collect:** Finance obtains retain/retire quotes and effective dates, including flows, capacity and connectors. Engineering logs build, review, support and integration hours at loaded rates. Infra and Security quote their operating costs. An admin reconciles Devin subscription and metered usage to billing; include seats only once. Do not estimate Devin dollars from wall-clock time or ACUs.
 
+### Can we save $100,000 a year?
+
+Use the proposed **$200 per funded engineer per month as a project budget, not a Devin price or throughput guarantee**. If the entire license bill goes away, total incremental annual spend must not exceed $150,000 to meet the target. App operators don't need Devin to use the running app.
+
+| Funded builders | Annual Devin budget | Left for all other net costs at full retirement | Left at 50% retirement |
+|---:|---:|---:|---:|
+| 60 | $144,000 | $6,000 | −$119,000 |
+| 10 | $24,000 | $126,000 | $1,000 |
+| 5 | $12,000 | $138,000 | $13,000 |
+
+Start with five funded builders; log the actual usage for all sessions, retries and reviews, plus human integration and support time. A first-month measurement is useful even if no production cutover fits in it: cost one accepted workflow slice and one follow-up change, not a count of generated screens. With a $1,000 monthly pool, estimated comparable slices per month = pool ÷ measured billed dollars per accepted slice, capped by reviewer and integration capacity. This only applies where the contract actually permits pooling. If $200 meant a single shared monthly budget, its annual total is $2,400 instead.
+
+Keep year-one and steady-state savings separate. Six months of full-price coexistence leaves at most $125,000 of first-year license relief. With the five-builder budget that leaves only $13,000 for **all** remaining incremental costs to hit the year-one target. Count a shared developer subscription against this portfolio only to the extent Finance can justify that allocation; don't shift project costs to unrelated initiatives to make the result pass.
+
 ## Sources and client discovery
 
 - [Power Apps overview](https://learn.microsoft.com/en-us/power-apps/powerapps-overview) and [Copilot app creation](https://learn.microsoft.com/en-us/power-apps/maker/canvas-apps/ai-conversations-create-app): ask who last changed each app and how long operators waited.
