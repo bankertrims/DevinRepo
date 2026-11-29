@@ -1,8 +1,6 @@
 # Ops Console — a Power Apps replacement prototype
 
-A working proof that a small team can own its internal tools as **real code** instead of renting them as Power Apps licenses. One shared platform layer (auth, audit logging, data tables, form scaffolding) makes the first app cheap and every app after it nearly free.
-
-Built in a monorepo by Devin sessions working in parallel against the same schema.
+Three working fintech workflows built in parallel with Devin against one shared schema. The apps run without Devin or Power Apps. The recommendation is to replace the existing three one at a time, then fund the next ten **only if** the replacements meet production controls, operator needs and the three-year cost target. Reuse is demonstrated; savings are not yet measured.
 
 ## What's inside
 
@@ -12,6 +10,10 @@ Built in a monorepo by Devin sessions working in parallel against the same schem
 | Refunds dashboard | `/refunds` | Thin app: stat cards (volume, pending count, avg processing time), filterable table, approve/deny |
 | Feature-flag panel | `/flags` | Thin app: toggles, rollout % editing, visible change history — the audit log as a UI feature |
 | Audit log | `/audit` | Every mutation in every app, one table: who/when/what, before → after |
+| Later reuse demo: vendors | `/vendors` | Review a vendor, decide and see its history |
+| Later reuse demo: assets | `/assets` | Filter inventory, assign a device and trace its ownership change |
+
+[Core three-app snapshot](https://github.com/bankertrims/DevinRepo/tree/fab714ad893c0366636c63a0463ec0e966015241): 94 minutes elapsed from session start including the first end-to-end suite, using parallel sessions. Later demos, security follow-up and pitch preparation are outside that prototype timebox.
 
 ## Architecture
 
@@ -43,7 +45,7 @@ Browser ──▶ Next.js app router ──▶ server actions ──▶ auditedM
 ```bash
 cp .env.example apps/web/.env.local   # DATABASE_URL + NEXTAUTH_SECRET (required)
 # set NEXTAUTH_SECRET (app refuses to start without a strong one):
-sed -i.bak "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32)|" apps/web/.env.local && rm apps/web/.env.local.bak
+sed -i.bak "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -hex 32)|" apps/web/.env.local && rm apps/web/.env.local.bak
 docker compose up -d                  # start Postgres
 pnpm install
 pnpm db:push                          # create schema
@@ -77,19 +79,18 @@ cd apps/web && npx playwright test
 
 Tests are serial and mutate seeded state (they approve a refund, resolve a KYC case, toggle a flag). Re-run `pnpm db:seed` to reset.
 
-## Power Apps capability → how this repo replicates it
+## Managed capabilities vs. prototype scope
 
 | Power Apps capability | This repo |
 |---|---|
 | Dataverse (managed data store) | Postgres in Docker; schema as code in `packages/db` |
 | Power Fx formulas | TypeScript — server actions, zod validation |
-| Connectors | Plain REST/SDK clients in server actions (not needed in this prototype — see docs/key-decisions.md) |
-| Power Automate flows | API routes / server actions / cron jobs in the same repo |
-| Microsoft Entra ID auth | Auth.js (NextAuth) credentials provider; swap in any OIDC provider (incl. Entra ID) with config only |
+| Connectors and flows | No client integrations or flow engine. Each adapter, retry and reconciliation policy needs an owner. |
+| Microsoft Entra ID auth | Local credentials. Production SSO, group mapping and deprovisioning are not implemented. |
 | Built-in role-based security | `requireRole("admin", "reviewer")` guards on every mutation |
 | Dataverse auditing | `platform/audit.ts` — single `audit_logs` table, every mutation records actor/action/entity/before/after |
 | Gallery + form controls | `platform/data-table.tsx` + `platform/form.ts` — generic, reusable, owned |
-| Per-user licensing | None. It's your code. |
+| Licensing | No Power Apps runtime used by these routes. Actual license reductions depend on the client's renewal and remaining entitlements. |
 
 ## Docs
 

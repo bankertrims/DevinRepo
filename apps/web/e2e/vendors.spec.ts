@@ -83,14 +83,18 @@ test("adding a note is audited with its before-state", async ({ page }) => {
   await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
   await page.goto(`/vendors/${vendorId}`);
 
-  await page.getByPlaceholder(/onboarding note/i).fill("Verified references and tax docs.");
+  const note = "Verified references.\u2028Reviewer checklist:\n\nTax documents checked.";
+  await page.getByPlaceholder(/onboarding note/i).fill(note);
   await page.getByRole("button", { name: /add note/i }).click();
-  await expect(page.getByText(/Verified references and tax docs/).first()).toBeVisible();
+  const noteBody = page.locator("ul li p.whitespace-pre-wrap").filter({ hasText: "Verified references." }).last();
+  await expect(noteBody).toBeVisible();
+  await page.reload();
+  expect(await noteBody.textContent()).toBe(note);
 
   const client2 = sql();
   const audit = await expectAuditRow(client2, "vendor.note_added", vendorId, USERS.reviewer.email);
   expect(audit.before.notes).toBe(priorNotes);
-  expect(audit.after.note).toBe("Verified references and tax docs.");
+  expect(audit.after.note).toBe(note);
   await client2.end();
 });
 
