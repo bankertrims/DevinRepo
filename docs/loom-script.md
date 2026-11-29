@@ -40,15 +40,15 @@
 
 "For Finance, the first question is what actually comes off your Microsoft renewal. Then count migration, hosting, security and support on the build side. If an engineer takes the pager for refunds, what roadmap work gets pushed back? That belongs in the comparison too."
 
-### 10 · What did one accepted change cost? | 3:25–4:15
+### 10 · Approve a $6,000 pilot | 3:25–4:10
 
-"For ten builders, our proposed two hundred dollars each comes to two thousand dollars a month. That’s a budget, not a price quote or a number of ACUs."
+"Here’s what I’m asking you to approve: six thousand dollars in Devin budget for a three-month pilot. At our proposed two hundred dollars per engineer per month, ten engineers cost two thousand a month. They’ll rebuild the three apps and compare results with Power Apps."
 
-"An Agent Compute Unit, or ACU, measures agent work, not seats or elapsed time. Take a change to a refund rule. On an ACU plan, count every session, including retries. Divide total ACUs by the number of comparable changes Ops accepts. That tells us about capacity."
+"The column on the right is the whole team, including those first ten. Sixty engineers would be twelve thousand dollars a month, or a hundred and forty-four thousand a year. That’s the Devin budget, not the cost of your engineers’ time or running the apps."
 
-"For cost, use the actual bill, not an ACU conversion. Add human review time and separate the parallel-run year from steady-state costs. Saving a hundred thousand dollars a year is the target, not a result."
+"That extra ten thousand a month is a separate decision. We’re not asking you to spend it today."
 
-### 11 · Approve ten builders | 4:15–4:45
+### 11 · Approve ten builders | 4:10–4:40
 
 "My recommendation is to build. Give us ten engineers and an owner for each workflow. Compare decisions side by side, resolve mismatches and rehearse rollback before each cutover."
 
