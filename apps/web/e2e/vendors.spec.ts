@@ -83,7 +83,7 @@ test("adding a note is audited with its before-state", async ({ page }) => {
   await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
   await page.goto(`/vendors/${vendorId}`);
 
-  const note = "Verified references.\n\nTax documents checked.";
+  const note = "Verified references.\u2028Reviewer checklist:\n\nTax documents checked.";
   await page.getByPlaceholder(/onboarding note/i).fill(note);
   await page.getByRole("button", { name: /add note/i }).click();
   const noteBody = page.locator("ul li p.whitespace-pre-wrap").filter({ hasText: "Verified references." }).last();

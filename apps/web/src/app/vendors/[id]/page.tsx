@@ -69,7 +69,7 @@ function parseNotes(notes: string | null): NoteEntry[] {
       continue;
     }
     if (!line) continue;
-    const m = line.match(/^\[(.+?)\] ([^:]+): (.*)$/);
+    const m = line.match(/^\[(.+?)\] ([^:]+): ([\s\S]*)$/);
     if (m) {
       const when = new Date(m[1]);
       entries.push({
