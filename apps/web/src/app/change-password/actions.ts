@@ -2,10 +2,9 @@
 
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { db, users } from "@repo/db";
 import { requireUser } from "@/lib/auth";
-import { beginLoginAttempt, clientIp, loginSucceeded } from "@/lib/login-throttle";
+import { beginLoginAttempt, loginSucceeded } from "@/lib/login-throttle";
 import { auditedMutation } from "@/platform/audit";
 import type { FormState } from "@/platform/form";
 
@@ -52,11 +51,11 @@ export async function changePassword(
       };
     }
 
-    // Checking the current password is a password guess: share sign-in's
-    // per-email/per-IP failure budget so a stolen session can't brute-force it.
-    const email = user.email.toLowerCase().trim();
-    const ip = clientIp(headers());
-    if (!beginLoginAttempt(email, ip)) {
+    // Checking the current password is a password guess, so cap it like sign-in.
+    // Keyed per user (not by email/IP) so failed anonymous sign-ins can't lock
+    // the signed-in owner out of rotating their password.
+    const throttleKey = `password-change:${user.id}`;
+    if (!beginLoginAttempt(throttleKey, null)) {
       return { ok: false, error: "Too many attempts. Try again later." };
     }
     const row = await db.query.users.findFirst({
@@ -70,7 +69,7 @@ export async function changePassword(
         fieldErrors: { current: "Current password is incorrect" },
       };
     }
-    loginSucceeded(email, ip);
+    loginSucceeded(throttleKey, null);
 
     const passwordHash = bcrypt.hashSync(next, 10);
     await auditedMutation({

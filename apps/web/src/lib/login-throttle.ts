@@ -13,10 +13,7 @@ const MAX_ENTRIES = 50_000;
 // bcrypt (cost 10, same as seeded hashes) of a random value nobody knows.
 export const DUMMY_PASSWORD_HASH = "$2a$10$dY4q4FKCxOD62vnJW7Z.rOhzeh3PdQdMNCCVkefIv3IL.uq9dj/r6";
 
-// Next bundles route handlers (sign-in) and server actions (change-password)
-// into separate module instances; keep one process-wide map so they share it.
-const globalForThrottle = globalThis as unknown as { __loginThrottleEntries?: Map<string, Entry> };
-const entries = (globalForThrottle.__loginThrottleEntries ??= new Map<string, Entry>());
+const entries = new Map<string, Entry>();
 
 function limitFor(key: string) {
   return key.startsWith("ip:") ? IP_MAX_FAILURES : EMAIL_MAX_FAILURES;
