@@ -188,7 +188,13 @@ test("a growing decision bar keeps the selected refund visible without another T
   await page.goto("/refunds");
   await page.getByLabel("Filter by Status").selectOption("pending");
 
-  const customer = page.locator("tbody tr").first().getByRole("button");
+  const customers = page.locator("tbody tr").getByRole("button");
+  // A row below the first viewport can reach the dock by scrolling down from page top.
+  const index = await customers.evaluateAll((buttons) =>
+    buttons.findIndex((button) => button.getBoundingClientRect().bottom + scrollY >= innerHeight),
+  );
+  expect(index, "a pending refund below the first viewport").toBeGreaterThanOrEqual(0);
+  const customer = customers.nth(index);
   const dock = page.getByRole("region", { name: "Refund decision" });
   await customer.focus();
   // Let scrolling triggered by the initial focus finish before testing resize alone.
