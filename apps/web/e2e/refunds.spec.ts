@@ -108,3 +108,110 @@ test("the decision bar cannot act on a filtered-out request", async ({ page }) =
   await expect(bar).toContainText("Select a refund");
   await expect(bar.getByRole("button")).toHaveCount(0);
 });
+
+test("denying a selected pending refund persists and audits the reviewer's decision", async ({ page }) => {
+  const client = sql();
+  try {
+    const [target] = await client`
+      select id, customer_name from refunds
+      where status = 'pending' order by created_at desc, id desc limit 1`;
+    expect(target).toBeDefined();
+
+    await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+    await page.goto("/refunds");
+    await page.getByLabel("Filter by Status").selectOption("pending");
+    await page.locator("tbody tr").first().getByRole("button", { name: target.customer_name, exact: true }).click();
+    const dock = page.getByRole("region", { name: "Refund decision" });
+    await expect(dock).toContainText(`RF-${target.id.slice(0, 8)}`);
+    await dock.getByRole("button", { name: "Deny", exact: true }).click();
+    await expect(dock).toContainText("Select a refund");
+
+    const [record] = await client`select status, processed_at from refunds where id = ${target.id}`;
+    expect(record.status).toBe("denied");
+    expect(record.processed_at).not.toBeNull();
+    const audit = await expectAuditRow(client, "refund.denied", target.id, USERS.reviewer.email);
+    expect(audit.before.status).toBe("pending");
+    expect(audit.after.status).toBe("denied");
+  } finally {
+    await client.end();
+  }
+});
+
+test("both refund decisions have a visible keyboard focus outline", async ({ page }) => {
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+  await page.locator("tbody tr").first().getByRole("button").click();
+
+  const dock = page.getByRole("region", { name: "Refund decision" });
+  // Back-tab from Deny to enter keyboard modality before checking both actions.
+  await dock.getByRole("button", { name: "Deny" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  for (const name of ["Approve", "Deny"]) {
+    const button = dock.getByRole("button", { name });
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS("outline-style", "solid");
+    await expect(button).toHaveCSS("outline-width", "2px");
+    await expect(button).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+    await page.keyboard.press("Tab");
+  }
+});
+
+for (const width of [1280, 390]) {
+  test(`tabbing through refund rows keeps focus above the decision bar at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+    await page.goto("/refunds");
+    await page.getByLabel("Filter by Status").selectOption("pending");
+
+    const customers = page.locator("tbody tr").getByRole("button");
+    const dock = page.getByRole("region", { name: "Refund decision" });
+    await customers.first().focus();
+    await page.keyboard.press("Enter");
+    await expect(dock.getByRole("button", { name: "Approve" })).toBeVisible();
+    const count = await customers.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press("Tab");
+      await expect(customers.nth(i)).toBeFocused();
+      await expect.poll(() => dock.evaluate((bar) => {
+        const focused = document.activeElement!.getBoundingClientRect();
+        return focused.top >= 0 && focused.bottom + 4 <= Math.min(innerHeight, bar.getBoundingClientRect().top);
+      })).toBe(true);
+    }
+  });
+}
+
+test("a growing decision bar keeps the selected refund visible without another Tab", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+
+  const customers = page.locator("tbody tr").getByRole("button");
+  // A row below the first viewport can reach the dock by scrolling down from page top.
+  const index = await customers.evaluateAll((buttons) =>
+    buttons.findIndex((button) => button.getBoundingClientRect().bottom + scrollY >= innerHeight),
+  );
+  expect(index, "a pending refund below the first viewport").toBeGreaterThanOrEqual(0);
+  const customer = customers.nth(index);
+  const dock = page.getByRole("region", { name: "Refund decision" });
+  await customer.focus();
+  // Let scrolling triggered by the initial focus finish before testing resize alone.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  const measure = () => dock.evaluate((bar) => {
+    const { top, height } = bar.getBoundingClientRect();
+    return { height, gap: top - document.activeElement!.getBoundingClientRect().bottom };
+  });
+  const before = await measure();
+  // Leave the focused row just clear of the collapsed bar, where wrapping would cover it.
+  const initialGap = 8;
+  await page.evaluate((dy) => window.scrollBy(0, dy), initialGap - before.gap);
+  await expect.poll(async () => Math.abs((await measure()).gap - initialGap)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press("Enter");
+  await expect(customer).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await measure()).height).toBeGreaterThan(before.height + initialGap);
+  await expect.poll(async () => (await measure()).gap).toBeGreaterThanOrEqual(4);
+  await expect(customer).toBeFocused();
+});
