@@ -2,8 +2,10 @@
 
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { db, users } from "@repo/db";
 import { requireUser } from "@/lib/auth";
+import { beginLoginAttempt, clientIp, loginSucceeded } from "@/lib/login-throttle";
 import { auditedMutation } from "@/platform/audit";
 import type { FormState } from "@/platform/form";
 
@@ -50,6 +52,13 @@ export async function changePassword(
       };
     }
 
+    // Checking the current password is a password guess: share sign-in's
+    // per-email/per-IP failure budget so a stolen session can't brute-force it.
+    const email = user.email.toLowerCase().trim();
+    const ip = clientIp(headers());
+    if (!beginLoginAttempt(email, ip)) {
+      return { ok: false, error: "Too many attempts. Try again later." };
+    }
     const row = await db.query.users.findFirst({
       where: eq(users.id, user.id),
       columns: { passwordHash: true },
@@ -61,6 +70,7 @@ export async function changePassword(
         fieldErrors: { current: "Current password is incorrect" },
       };
     }
+    loginSucceeded(email, ip);
 
     const passwordHash = bcrypt.hashSync(next, 10);
     await auditedMutation({
