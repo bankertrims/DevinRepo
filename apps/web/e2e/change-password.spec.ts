@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { signIn, sql } from "./helpers";
 
-test("change-password current-password check is throttled like sign-in", async ({ page }) => {
+test("change-password current-password check shares the sign-in throttle", async ({ page, browser }) => {
   // Dedicated user so the lockout doesn't bleed into other specs.
   const db = sql();
   const email = `throttle-${Date.now()}@demo.dev`;
@@ -35,6 +35,17 @@ test("change-password current-password check is throttled like sign-in", async (
     // The correct password is refused too until the lockout ends.
     await attempt(password);
     await expect(page.getByText(/too many attempts/i)).toBeVisible();
+
+    // Sign-in shares the same budget, so it is locked out as well.
+    const fresh = await browser.newContext();
+    const signInPage = await fresh.newPage();
+    await signInPage.goto("/signin");
+    await signInPage.getByLabel(/email/i).fill(email);
+    await signInPage.getByLabel(/password/i).fill(password);
+    await signInPage.getByRole("button", { name: /sign in/i }).click();
+    await expect(signInPage.getByText(/invalid|incorrect|error/i).first()).toBeVisible();
+    await expect(signInPage).toHaveURL(/\/signin/);
+    await fresh.close();
 
     const [row] = await db`select password_hash from users where id = ${id}`;
     expect(row.password_hash).toBe(hash);
