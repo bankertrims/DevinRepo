@@ -34,13 +34,14 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-indigo-50/60 via-white to-white">
-      <Card className="w-full max-w-sm shadow-card">
-        <CardHeader className="items-center text-center">
-          <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white">
+    <div className="signin-grid flex items-center justify-center">
+      <Card className="w-full max-w-sm border-t-2 border-t-primary">
+        <CardHeader>
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-md bg-primary/10 text-primary">
             <ShieldCheck className="h-6 w-6" />
           </span>
-          <CardTitle className="text-xl tracking-tight">Ops Console</CardTitle>
+          <span className="instrument-label">Operations workspace</span>
+          <CardTitle className="text-3xl tracking-tight">Ops Console</CardTitle>
           <CardDescription>Sign in with your demo account</CardDescription>
         </CardHeader>
         <CardContent>

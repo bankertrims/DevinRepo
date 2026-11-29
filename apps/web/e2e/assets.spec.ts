@@ -14,10 +14,7 @@ test("stat cards match the database", async ({ page }) => {
   await signIn(page, USERS.viewer.email, USERS.viewer.password);
   await page.goto("/assets");
   // Bind each number to its card label — a label/value swap must fail.
-  const card = (label: string) =>
-    page.locator("div.rounded-xl.border", {
-      has: page.locator(`p.uppercase:text-is("${label}")`),
-    });
+  const card = (label: string) => page.getByRole("group", { name: label, exact: true });
   // Exact whole-element match: substring matching would accept a displayed
   // "18" for a database count of "8".
   await expect(card("Total assets").getByText(String(stats.total), { exact: true })).toBeVisible();
