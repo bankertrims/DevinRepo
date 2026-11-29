@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type ColumnDef } from "@/platform/data-table";
 import { approveRefund, denyRefund } from "./actions";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowUpRight, Check } from "lucide-react";
 
@@ -46,6 +46,38 @@ export function RefundsTable({
   canAct: boolean;
 }) {
   const [selected, select] = useState<string | null>(null);
+  const queueRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const queue = queueRef.current;
+    const dock = dockRef.current;
+    if (!queue || !dock) return;
+
+    let frame = 0;
+    const revealFocus = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const control = document.activeElement;
+        if (!control?.matches(":focus-visible") || !queue.contains(control) || dock.contains(control)) return;
+        const rect = control.getBoundingClientRect();
+        const dockTop = dock.getBoundingClientRect().top;
+        // Native tab scrolling knows the viewport, but not the sticky overlay.
+        const overlap = rect.bottom + 6 - dockTop;
+        if (overlap > 0 && rect.top < innerHeight && dockTop < innerHeight) {
+          window.scrollBy(0, overlap);
+        }
+      });
+    };
+    const resize = new ResizeObserver(revealFocus);
+    resize.observe(dock);
+    queue.addEventListener("focusin", revealFocus);
+    return () => {
+      queue.removeEventListener("focusin", revealFocus);
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   const columns: ColumnDef<RefundRow>[] = [
     {
       key: "customer",
@@ -95,7 +127,7 @@ export function RefundsTable({
     },
   ];
 
-  return (
+  return <div ref={queueRef}>
     <DataTable
       columns={columns}
       rows={rows}
@@ -104,7 +136,7 @@ export function RefundsTable({
       onRowClick={(r) => select(r.id)}
       pageFooter={(visible) => {
         const current = visible.find((r) => r.id === selected);
-        return <section className="decision-dock" aria-label="Refund decision">
+        return <section ref={dockRef} className="decision-dock" aria-label="Refund decision">
           <div aria-live="polite" className="min-w-0">
             <div className="instrument-label">{current ? `Selected · RF-${current.id.slice(0, 8)}` : "Decision bar"}</div>
             <div className="mt-1 font-semibold">{current ? current.customerName : "Select a refund"} <span className="text-sm font-normal text-muted-foreground">{current ? ` / ${current.reason}` : "to see the request and its status."}</span></div>
@@ -122,5 +154,5 @@ export function RefundsTable({
       pageSize={15}
       emptyMessage="No refunds match the current filters."
     />
-  );
+  </div>;
 }

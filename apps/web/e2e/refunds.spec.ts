@@ -128,3 +128,28 @@ test("both refund decisions have a visible keyboard focus outline", async ({ pag
     await page.keyboard.press("Tab");
   }
 });
+
+for (const width of [1280, 390]) {
+  test(`tabbing through refund rows keeps focus above the decision bar at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+    await page.goto("/refunds");
+    await page.getByLabel("Filter by Status").selectOption("pending");
+
+    const customers = page.locator("tbody tr").getByRole("button");
+    const dock = page.getByRole("region", { name: "Refund decision" });
+    await customers.first().focus();
+    await page.keyboard.press("Enter");
+    await expect(dock.getByRole("button", { name: "Approve" })).toBeVisible();
+    const count = await customers.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press("Tab");
+      await expect(customers.nth(i)).toBeFocused();
+      await expect.poll(() => dock.evaluate((bar) => {
+        const focused = document.activeElement!.getBoundingClientRect();
+        return focused.top >= 0 && focused.bottom + 4 <= Math.min(innerHeight, bar.getBoundingClientRect().top);
+      })).toBe(true);
+    }
+  });
+}
