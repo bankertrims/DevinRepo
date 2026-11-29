@@ -53,6 +53,8 @@ pnpm db:seed                          # local only: wipes all tables, then users
 pnpm dev                              # http://localhost:3000
 ```
 
+Sign-in is rate limited per email, per client IP and globally (in memory). The client IP comes from `X-Forwarded-For` only when `TRUSTED_PROXY_HOPS` is set to the number of reverse proxies in front of the app that append to it; the default `0` (app exposed directly) ignores the header, because clients can forge it.
+
 `pnpm db:seed` reads `DATABASE_URL` from `apps/web/.env.local` (or the environment). It refuses to run when `NODE_ENV=production`, and when the database host is not `localhost`/`127.0.0.1` unless `ALLOW_DEMO_SEED=1` is set. The whole wipe + insert runs in one transaction.
 
 For a real (non-demo) environment, skip the seed and provision the first admin instead. It prints a random one-time password:
