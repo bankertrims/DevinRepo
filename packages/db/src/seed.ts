@@ -382,6 +382,62 @@ async function main() {
       }
     }
 
+    for (const [i, a] of insertedAssets.entries()) {
+      const lc = assetRows[i].lifecycle;
+      auditRows.push({
+        actorId: admin.id,
+        actorEmail: admin.email,
+        action: "asset.created",
+        entity: "asset",
+        entityId: a.id,
+        before: null,
+        after: { name: a.name, type: a.type, serialNumber: a.serialNumber, status: "available" },
+        createdAt: a.createdAt,
+      });
+      // Assign/retire are gated to admin+reviewer, so only those roles act.
+      const assetActor = () => pick([admin, reviewer1, reviewer2]);
+      if (lc.assigneeBeforeRetire) {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.assigned",
+          entity: "asset",
+          entityId: a.id,
+          before: { status: "available", assignedTo: null },
+          after: { status: "assigned", assignedTo: lc.assigneeBeforeRetire },
+          createdAt: lc.assignedAt!,
+        });
+      }
+      if (a.status === "assigned") {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.assigned",
+          entity: "asset",
+          entityId: a.id,
+          before: { status: "available", assignedTo: null },
+          after: { status: "assigned", assignedTo: a.assignedTo },
+          createdAt: lc.assignedAt!,
+        });
+      } else if (a.status === "retired") {
+        const actor = assetActor();
+        auditRows.push({
+          actorId: actor.id,
+          actorEmail: actor.email,
+          action: "asset.retired",
+          entity: "asset",
+          entityId: a.id,
+          before: lc.assigneeBeforeRetire
+            ? { status: "assigned", assignedTo: lc.assigneeBeforeRetire }
+            : { status: "available", assignedTo: null },
+          after: { status: "retired", assignedTo: null },
+          createdAt: lc.retiredAt!,
+        });
+      }
+    }
+
     // Vendors are seeded last so the deterministic PRNG stream for the existing
     // apps is untouched and their seeded rows stay identical across reseeds.
     console.log("Seeding vendors...");
@@ -482,61 +538,6 @@ async function main() {
       }
     });
 
-    for (const [i, a] of insertedAssets.entries()) {
-      const lc = assetRows[i].lifecycle;
-      auditRows.push({
-        actorId: admin.id,
-        actorEmail: admin.email,
-        action: "asset.created",
-        entity: "asset",
-        entityId: a.id,
-        before: null,
-        after: { name: a.name, type: a.type, serialNumber: a.serialNumber, status: "available" },
-        createdAt: a.createdAt,
-      });
-      // Assign/retire are gated to admin+reviewer, so only those roles act.
-      const assetActor = () => pick([admin, reviewer1, reviewer2]);
-      if (lc.assigneeBeforeRetire) {
-        const actor = assetActor();
-        auditRows.push({
-          actorId: actor.id,
-          actorEmail: actor.email,
-          action: "asset.assigned",
-          entity: "asset",
-          entityId: a.id,
-          before: { status: "available", assignedTo: null },
-          after: { status: "assigned", assignedTo: lc.assigneeBeforeRetire },
-          createdAt: lc.assignedAt!,
-        });
-      }
-      if (a.status === "assigned") {
-        const actor = assetActor();
-        auditRows.push({
-          actorId: actor.id,
-          actorEmail: actor.email,
-          action: "asset.assigned",
-          entity: "asset",
-          entityId: a.id,
-          before: { status: "available", assignedTo: null },
-          after: { status: "assigned", assignedTo: a.assignedTo },
-          createdAt: lc.assignedAt!,
-        });
-      } else if (a.status === "retired") {
-        const actor = assetActor();
-        auditRows.push({
-          actorId: actor.id,
-          actorEmail: actor.email,
-          action: "asset.retired",
-          entity: "asset",
-          entityId: a.id,
-          before: lc.assigneeBeforeRetire
-            ? { status: "assigned", assignedTo: lc.assigneeBeforeRetire }
-            : { status: "available", assignedTo: null },
-          after: { status: "retired", assignedTo: null },
-          createdAt: lc.retiredAt!,
-        });
-      }
-    }
     await tx.insert(auditLogs).values(auditRows);
 
     return `Done: 4 users, ${insertedCases.length} KYC cases, ${insertedRefunds.length} refunds, ${insertedVendors.length} vendors, ${insertedFlags.length} flags, ${insertedAssets.length} assets, ${auditRows.length} audit entries.`;
