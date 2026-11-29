@@ -109,6 +109,34 @@ test("the decision bar cannot act on a filtered-out request", async ({ page }) =
   await expect(bar.getByRole("button")).toHaveCount(0);
 });
 
+test("denying a selected pending refund persists and audits the reviewer's decision", async ({ page }) => {
+  const client = sql();
+  try {
+    const [target] = await client`
+      select id, customer_name from refunds
+      where status = 'pending' order by created_at desc, id desc limit 1`;
+    expect(target).toBeDefined();
+
+    await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+    await page.goto("/refunds");
+    await page.getByLabel("Filter by Status").selectOption("pending");
+    await page.locator("tbody tr").first().getByRole("button", { name: target.customer_name, exact: true }).click();
+    const dock = page.getByRole("region", { name: "Refund decision" });
+    await expect(dock).toContainText(`RF-${target.id.slice(0, 8)}`);
+    await dock.getByRole("button", { name: "Deny", exact: true }).click();
+    await expect(dock).toContainText("Select a refund");
+
+    const [record] = await client`select status, processed_at from refunds where id = ${target.id}`;
+    expect(record.status).toBe("denied");
+    expect(record.processed_at).not.toBeNull();
+    const audit = await expectAuditRow(client, "refund.denied", target.id, USERS.reviewer.email);
+    expect(audit.before.status).toBe("pending");
+    expect(audit.after.status).toBe("denied");
+  } finally {
+    await client.end();
+  }
+});
+
 test("both refund decisions have a visible keyboard focus outline", async ({ page }) => {
   await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
   await page.goto("/refunds");
