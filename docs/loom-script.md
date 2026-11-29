@@ -1,52 +1,55 @@
-# Speaker notes · three-app replacement pilot
+### 01 · Pilot three replacements | 0:00–0:52
 
-**Target: 4:45.** One section per slide. Use ↓ to advance. Let the four clips play; keep these notes off the shared screen. The first bullet is your opening line.
+"Hey! My name is Travis, and I work at Cognition. This video is intended for our prospective client, the VP of Engineering."
 
-### 01 · Pilot three replacements | 0:00–0:25
-- “We’re asking to pilot a rebuild of your three current apps with ten builders. We’ll run them alongside Power Apps to prove whether one stack can replace it for these workflows.”
-- “Only if all three pass will we onboard the other 50 engineers to Devin and build the next ten apps. We’re not asking you to cancel Microsoft today.”
+"I understand that you currently pay around two hundred and fifty thousand dollars a year for Microsoft Power Apps. The goal today is to show you how Devin can help bring those costs down and give you more control over your apps."
 
-### 02 · What would we be giving up? | 0:25–0:46
-- “If Ops needs another field tomorrow, a maker may be able to add it without an engineering release. That’s real value.”
-- Microsoft also runs Dataverse, connectors and tenant controls. Our reason to build is control over the running software and its rules—not exclusive access to AI or tests.
+"We’re asking to pilot a rebuild of your three current apps with ten of your engineers. We’ll run the rebuilds alongside Power Apps to see whether one stack can replace it for these workflows. Only if all three pass will we bring the other fifty engineers onto Devin to build the next ten apps. We’re not asking you to cancel Microsoft today."
 
-### 03 · KYC review | 0:46–1:12
-- **Point at the timeline:** one reviewer claims the case, adds a note and approves. The decision and its audit entry commit together.
-- If showing it live, do this one case only. “This proves the review workflow. It doesn’t prove that only the right employees can read a real customer’s evidence.”
+### 02 · What would we be giving up? | 0:52–1:12
 
-### 04 · Refunds | 1:12–1:28
-- **Point at the selected refund, then the audit entry.** Two reviewers cannot both transition the same pending refund.
-- “This approval changes a record, not a bank balance. In shadow mode only the current system may instruct the processor.”
+"First, what are you paying Microsoft for? If Ops needs another field on a form, a maker can often add it without waiting for Engineering. Microsoft also runs the platform and maintains the connectors. With owned code, you get control over the next change, but you own the upkeep."
 
-### 05 · Feature flags | 1:28–1:44
-- **Show the admin toggle and its previous value.** Same audit mechanism, different permission.
-- “We built the control panel. We still need to prove a change—and its rollback—reach the clients that use the flag.”
+### 03 · KYC review | 1:12–1:30
 
-### 06 · Asset inventory | 1:44–1:58
-- **Let the assignment clip run.** A later workflow reused roles and audit history instead of inventing another permissions system.
-- “That’s evidence for reuse, not a fourth pilot app or a forecast for ten.”
+"Here’s the KYC queue. A reviewer claims a case, adds a note and approves it. Look at the history: the next reviewer can see who made the decision and why. The decision and its audit entry are saved together, or neither is saved."
 
-### 07 · Where Devin earned its place | 1:58–2:23
-- Cloud let us build the three workflows in parallel against one schema. Review caught a refund race; the fix checks that a refund is still pending when it writes.
-- Security flagged stale role handling. Bots sent a read-only Slack digest. “These help engineers build and inspect the system; none replaces a human approver or an on-call owner.”
+### 04 · Refunds | 1:30–1:45
 
-### 08 · Which parts can we replace? | 2:23–2:55
-- **Replicable:** queues, decisions, role checks and a record of who changed what. You just saw those run.
-- **Not supplied by Devin:** a maker studio, a managed connector catalog or tenant-wide governance. A bespoke integration is ours to maintain.
-- **Where it can fail:** a revoked reviewer still reads KYC, a refund settles twice, or a rollback misses a client. Security and the workflow owner must test those outcomes before cutover.
+"In refunds, two reviewers might open the same request. Only the first decision goes through. This records an approval; it doesn’t move money. During the pilot, only the existing system contacts the payment processor."
 
-### 09 · What must be true for build to win? | 2:55–3:18
-- “You spend $250K a year. What will Microsoft actually take off your next renewal if you retire these three? Until Finance has that dated quote, we don’t book a saving.”
-- Put integrations, support, security and migration on the build side. Name the roadmap work that moves when engineers take the pager.
+### 05 · Feature flags | 1:45–2:00
 
-### 10 · What did one accepted change cost? | 3:18–4:16
-- “Ten builders at our proposed $200 each gives us a $2,000 monthly Devin budget—not a price quote or a number of ACUs.”
-- **Explain the meter:** an Agent Compute Unit measures agent work. Investigating, changing code and iterating use compute. Sleeping does not. A difficult integration can use more than a straightforward form; parallel runs still have to be counted.
-- **Give an example:** change a refund approval rule. Tag every session, including abandoned attempts and fixes. Count one delivery only after the operator accepts it. On an ACU plan, divide total ACUs by accepted comparable changes.
-- **Keep dollars separate:** read billed dollars from the admin’s statement, not from an ACU multiplier. Add human review and support hours at loaded rates. Compare first builds separately from follow-up changes.
-- “We’ll report migration-year cost including coexistence, then annual recurring savings after renewal. $100K is the target; it is not a result.”
+"Feature flags use the same history, but only an admin can change a flag. Here’s the old value and the new one. Before cutover, we’d verify that a real client receives the change and the rollback."
 
-### 11 · Approve ten builders | 4:16–4:45
-- “Give us ten builders and an owner for each workflow. Agree today how we’ll judge matching outcomes, operator time and support burden.”
-- The old app is authoritative during shadowing. Reconcile exceptions; test access revocation, restore and rollback. Cut over individually, never twice.
-- “Only after all three pass and Finance confirms lower three-year cost and prices the wider rollout do we bring the other 50 onto Devin and fund ten more apps. If one fails, we hold.”
+### 06 · Asset inventory | 2:00–2:14
+
+"This asset inventory came later. Assigning a laptop reused the same roles and audit history. That’s evidence we can reuse the platform, not a fourth pilot app we’re asking you to fund."
+
+### 07 · Where Devin earned its place | 2:14–2:37
+
+"Devin Cloud let us build the three workflows in parallel. Devin Review caught the refund race. Devin Security found that a demoted user could retain an old role. And Devin Bots sent Ops a read-only Slack digest of aging cases. The bot reports; a person still decides."
+
+### 08 · Which parts can we replace? | 2:37–3:04
+
+"So what’s replicable? The queues, approval rules and audit trails you just saw. What doesn’t come with Devin is Microsoft’s maker studio, managed connector catalog or tenant-wide governance."
+
+"Here’s where the risk lies. If someone leaves the KYC team on Friday, can they still read a case on Monday? That’s a test we need to pass with your identity system, not ours."
+
+### 09 · What must be true for build to win? | 3:04–3:25
+
+"For Finance, the first question is what actually comes off your Microsoft renewal. Then count migration, hosting, security and support on the build side. If an engineer takes the pager for refunds, what roadmap work gets pushed back? That belongs in the comparison too."
+
+### 10 · What did one accepted change cost? | 3:25–4:15
+
+"For ten builders, our proposed two hundred dollars each comes to two thousand dollars a month. That’s a budget, not a price quote or a number of ACUs."
+
+"An Agent Compute Unit, or ACU, measures agent work, not seats or elapsed time. Take a change to a refund rule. On an ACU plan, count every session, including retries. Divide total ACUs by the number of comparable changes Ops accepts. That tells us about capacity."
+
+"For cost, use the actual bill, not an ACU conversion. Add human review time and separate the parallel-run year from steady-state costs. Saving a hundred thousand dollars a year is the target, not a result."
+
+### 11 · Approve ten builders | 4:15–4:45
+
+"My recommendation is to build. Give us ten engineers and an owner for each workflow. Compare decisions side by side, resolve mismatches and rehearse rollback before each cutover."
+
+"Only when all three owners sign off, Finance confirms lower three-year cost, and we’ve priced the wider rollout do we onboard the other fifty engineers and fund the next ten apps. If one workflow falls short, its Power App stays live and expansion waits."
