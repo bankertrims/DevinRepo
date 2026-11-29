@@ -51,8 +51,11 @@ Environment gotchas (verified):
 - Shared files (`src/platform/*`, `packages/db/src/schema/*`, `nav.tsx`, `layout.tsx`, seed) are cross-cutting: changes there affect all three apps — keep them generic and coordinate carefully.
 - `pnpm build` must pass; run pre-commit hooks if present.
 - Branches: integration branch is `prototype`; open PRs against `prototype` unless told otherwise. Never force-push; never merge without explicit instruction.
-- A lightweight Playwright e2e suite is committed in `apps/web/e2e` (`cd apps/web && npx playwright test`; needs the dev server and a seeded DB); new apps are expected to extend it. The prototype intentionally omits: connector breadth and citizen-dev affordances (documented in docs/key-decisions.md). Don't "fix" those omissions silently — they are scoped decisions.
+- **Always auto-PR.** Every change — feature, fix, config — lands via a pull request against `prototype`, never as a direct commit push. Every PR goes through Devin Review; triage every finding (fix, or reject with a stated reason) before the PR is considered done.
+- **Tests are mandatory for anything new.** Any new app, entity, mutation, or non-trivial component ships with Playwright e2e coverage in `apps/web/e2e` exercising at least: the happy path end-to-end, the audit row it writes, and a role the feature must reject. `npx playwright test` must pass before the PR opens.
+- **Devin Security reviews everything new.** New surface area (routes, actions, schema) gets a security scan pass — scan_new_commits on the repo scan covers merged work; for larger features, request a targeted scan before merge.
+- This prototype intentionally omits: connector breadth and citizen-dev affordances (documented in docs/key-decisions.md). Don't "fix" these silently — they are scoped decisions.
 
 ## Verification expectations
 
-Before finishing any change: build passes, affected routes return 200, and at least one audited mutation is exercised end-to-end with its `audit_logs` row verified (actor, action, before→after correct). For UI changes, check both an admin and a non-privileged role.
+Before finishing any change: build passes, affected routes return 200, the Playwright suite passes, and at least one audited mutation is exercised end-to-end with its `audit_logs` row verified (actor, action, before→after correct). For UI changes, check both an admin and a non-privileged role.
