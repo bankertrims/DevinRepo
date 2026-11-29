@@ -73,6 +73,34 @@ export const refunds = pgTable("refunds", {
     .defaultNow(),
 });
 
+export const vendorStatusEnum = pgEnum("vendor_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+
+export const vendorCategoryEnum = pgEnum("vendor_category", [
+  "software",
+  "services",
+  "hardware",
+]);
+
+export const vendors = pgTable("vendors", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  category: vendorCategoryEnum("category").notNull(),
+  status: vendorStatusEnum("status").notNull().default("pending"),
+  riskTier: riskTierEnum("risk_tier").notNull().default("low"),
+  contactEmail: text("contact_email").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const featureFlags = pgTable("feature_flags", {
   id: uuid("id").defaultRandom().primaryKey(),
   key: text("key").notNull().unique(),
@@ -138,6 +166,7 @@ export const auditLogs = pgTable("audit_logs", {
 export type User = typeof users.$inferSelect;
 export type KycCase = typeof kycCases.$inferSelect;
 export type Refund = typeof refunds.$inferSelect;
+export type Vendor = typeof vendors.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;
 export type Asset = typeof assets.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;

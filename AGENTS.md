@@ -6,7 +6,7 @@ This file is the operating contract for any agent session in this repository. Re
 
 Ops Console — a prototype proving a 60-engineer team can replace Microsoft Power Apps with owned, generated code. pnpm-workspaces monorepo:
 
-- `apps/web` — Next.js 14 (app router) + TypeScript + Tailwind (shadcn-style ui). All three apps live here as route groups: `/kyc` (review queue, the deep/polished app), `/refunds` (dashboard), `/flags` (feature-flag admin), `/audit` (global audit log viewer), `/signin`.
+- `apps/web` — Next.js 14 (app router) + TypeScript + Tailwind (shadcn-style ui). All four apps live here as route groups: `/kyc` (review queue, the deep/polished app), `/refunds` (dashboard), `/vendors` (vendor onboarding), `/flags` (feature-flag admin), `/audit` (global audit log viewer), `/signin`.
 - `packages/db` — Drizzle ORM schema (`src/schema/index.ts`), postgres.js client, seed script (`src/seed.ts`). Single shared Postgres database.
 - `apps/web/src/platform` — the platform layer. This is the heart of the demo: `audit.ts` (auditedMutation), `data-table.tsx` (generic table), `form.ts` (form scaffold). Treat it as shared infrastructure.
 - `docs/` — key-decisions.md, pitch-notes.md, loom-script.md. Keep them accurate when behavior changes.

@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { db } from "./index";
-import { users, kycCases, refunds, featureFlags, assets, auditLogs } from "./schema";
+import { users, kycCases, refunds, vendors, featureFlags, assets, auditLogs } from "./schema";
 
 // Deterministic PRNG so reseeds are stable
 let seedNum = 42;
@@ -56,6 +56,57 @@ const REFUND_REASONS = [
   "Subscription cancellation",
   "Fraudulent transaction claim",
 ];
+// Synthetic vendor names — no real companies. Pool is larger than the seeded
+// count and shuffled with the seeded PRNG so no name repeats.
+const VENDOR_POOL: { name: string; category: "software" | "services" | "hardware" }[] = [
+  { name: "Nimbus Analytics", category: "software" },
+  { name: "Forgepoint Systems", category: "software" },
+  { name: "Lattice Workflow", category: "software" },
+  { name: "Bluepine Software", category: "software" },
+  { name: "Vertex Cloud", category: "software" },
+  { name: "Arclight DevOps", category: "software" },
+  { name: "Helio Metrics", category: "software" },
+  { name: "Copperleaf Software", category: "software" },
+  { name: "Quill & Code", category: "software" },
+  { name: "Datahaven Systems", category: "software" },
+  { name: "Sterling Facilities Group", category: "services" },
+  { name: "Brightpath Consulting", category: "services" },
+  { name: "Anchorpoint Logistics", category: "services" },
+  { name: "Meridian Staffing", category: "services" },
+  { name: "Cedarline Cleaning Co.", category: "services" },
+  { name: "Summit Legal Services", category: "services" },
+  { name: "Bluewater Print & Design", category: "services" },
+  { name: "Keystone Security Services", category: "services" },
+  { name: "Northgate Catering", category: "services" },
+  { name: "Halloway Business Travel", category: "services" },
+  { name: "Ironpeak Hardware", category: "hardware" },
+  { name: "Cascade Components", category: "hardware" },
+  { name: "Tectonic Devices", category: "hardware" },
+  { name: "Redrock Equipment Supply", category: "hardware" },
+  { name: "Axiom Peripherals", category: "hardware" },
+  { name: "Granite Microsystems", category: "hardware" },
+  { name: "Orbit Network Gear", category: "hardware" },
+  { name: "Pinnacle Circuitry", category: "hardware" },
+  { name: "Beartooth Industrial Supply", category: "hardware" },
+  { name: "Cypress Point Devices", category: "hardware" },
+];
+const VENDOR_APPROVAL_NOTES = [
+  "Security review passed; MSA executed.",
+  "W-9 and banking details verified; net-30 terms approved.",
+  "SOC 2 Type II reviewed with no exceptions.",
+];
+const VENDOR_REJECTION_NOTES = [
+  "Incomplete documentation — missing W-9 and banking details.",
+  "Failed security review: no SOC 2 or ISO 27001 attestation.",
+  "Duplicate of an existing vendor record.",
+  "Pricing above budget; procurement declined.",
+];
+const VENDOR_PENDING_NOTES = [
+  "Awaiting certificate of insurance.",
+  "Initial diligence call scheduled with procurement.",
+  "Security questionnaire sent; awaiting response.",
+];
+
 const ASSET_CATALOG = {
   laptop: [
     "MacBook Pro 14\"",
@@ -131,6 +182,7 @@ async function main() {
     await tx.delete(auditLogs);
     await tx.delete(kycCases);
     await tx.delete(refunds);
+    await tx.delete(vendors);
     await tx.delete(featureFlags);
     await tx.delete(assets);
     await tx.delete(users);
@@ -329,6 +381,7 @@ async function main() {
         });
       }
     }
+
     for (const [i, a] of insertedAssets.entries()) {
       const lc = assetRows[i].lifecycle;
       auditRows.push({
@@ -384,9 +437,110 @@ async function main() {
         });
       }
     }
+
+    // Vendors are seeded last so the deterministic PRNG stream for the existing
+    // apps is untouched and their seeded rows stay identical across reseeds.
+    console.log("Seeding vendors...");
+    const vendorStatuses = ["pending", "pending", "pending", "approved", "approved", "rejected"] as const;
+    const emailPrefixes = ["contact", "hello", "sales", "support"];
+    const pool = [...VENDOR_POOL];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const chosenVendors = pool.slice(0, 25).map(({ name, category }) => {
+      const status = pick(vendorStatuses);
+      const created = daysAgo(1 + Math.floor(rand() * 59));
+      const creator = pick(reviewers);
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      let decider: (typeof reviewers)[number] | null = null;
+      let decidedAt: Date | null = null;
+      let noteAt: Date | null = null;
+      let noteAuthor = creator;
+      let noteText: string | null = null;
+      if (status !== "pending") {
+        decider = pick(reviewers);
+        // Decision strictly after creation; rationale note strictly between
+        // creation and decision, so the audit timeline reads in order.
+        decidedAt = after(created, 14);
+        noteAt = new Date(
+          created.getTime() + rand() * (decidedAt.getTime() - created.getTime()),
+        );
+        noteAuthor = decider;
+        noteText =
+          status === "approved" ? pick(VENDOR_APPROVAL_NOTES) : pick(VENDOR_REJECTION_NOTES);
+      } else if (rand() < 0.4) {
+        noteAt = after(created, 5);
+        noteText = pick(VENDOR_PENDING_NOTES);
+      }
+      const notes =
+        noteAt && noteText ? `[${noteAt.toISOString()}] ${noteAuthor.email}: ${noteText}` : null;
+      return {
+        row: {
+          name,
+          category,
+          status,
+          riskTier: pick(tiers),
+          contactEmail: `${pick(emailPrefixes)}@${slug}.example.com`,
+          notes,
+          createdAt: created,
+          updatedAt: decidedAt ?? noteAt ?? created,
+        },
+        creator,
+        decider,
+        decidedAt,
+        noteAt,
+        noteAuthor,
+        noteText,
+      };
+    });
+    const insertedVendors = await tx
+      .insert(vendors)
+      .values(chosenVendors.map((v) => v.row))
+      .returning();
+    insertedVendors.forEach((v, i) => {
+      const meta = chosenVendors[i];
+      auditRows.push({
+        actorId: meta.creator.id,
+        actorEmail: meta.creator.email,
+        action: "vendor.created",
+        entity: "vendor",
+        entityId: v.id,
+        before: null,
+        after: { name: v.name, status: "pending" },
+        createdAt: v.createdAt,
+      });
+      if (meta.noteAt && meta.noteText) {
+        auditRows.push({
+          actorId: meta.noteAuthor.id,
+          actorEmail: meta.noteAuthor.email,
+          action: "vendor.note_added",
+          entity: "vendor",
+          entityId: v.id,
+          // matches the app's readBefore shape; seeded vendors carry at most
+          // one note, so the notes field was always empty beforehand
+          before: { notes: null },
+          after: { note: meta.noteText },
+          createdAt: meta.noteAt,
+        });
+      }
+      if (meta.decider && meta.decidedAt) {
+        auditRows.push({
+          actorId: meta.decider.id,
+          actorEmail: meta.decider.email,
+          action: `vendor.${v.status}`,
+          entity: "vendor",
+          entityId: v.id,
+          before: { status: "pending" },
+          after: { status: v.status },
+          createdAt: meta.decidedAt,
+        });
+      }
+    });
+
     await tx.insert(auditLogs).values(auditRows);
 
-    return `Done: 4 users, ${insertedCases.length} KYC cases, ${insertedRefunds.length} refunds, ${insertedFlags.length} flags, ${insertedAssets.length} assets, ${auditRows.length} audit entries.`;
+    return `Done: 4 users, ${insertedCases.length} KYC cases, ${insertedRefunds.length} refunds, ${insertedVendors.length} vendors, ${insertedFlags.length} flags, ${insertedAssets.length} assets, ${auditRows.length} audit entries.`;
   });
   console.log(summary);
   console.log("Logins: admin@demo.dev/admin123, reviewer@demo.dev/reviewer123, viewer@demo.dev/viewer123");
