@@ -1,6 +1,6 @@
 # What makes the first three worth replacing?
 
-Ask for one decision: sponsor replacements for KYC, refunds and flags. Do not fund the planned ten yet. The prototype shows engineering control over how a decision is authorized, persisted and explained. It does not establish savings.
+Ask for one decision: sponsor ten builders to rebuild KYC, refunds and flags and shadow their existing Power Apps. Power Apps stays authoritative during comparison; no duplicate payments or live flag writes. Only after all three pass should the other 50 engineers onboard and the ten planned apps receive funding. The prototype shows control over decisions and evidence, not proven savings or Power Platform parity.
 
 ## What we would give up
 
@@ -27,22 +27,22 @@ Power Apps lets makers change workflows without waiting for an engineering relea
 For each year, compare **stay** (actual Microsoft renewal + maker/admin/support work) with **replace** (remaining Microsoft licensing + Devin subscription and usage + hosting/database + engineering review, maintenance, on-call and security). Charge build, migration, training and dual-run once at the time incurred; do not double-count engineer hours as both salary and opportunity cost. Report roadmap capacity displaced alongside the dollar figure. Do not include the ten proposed tools on either side.
 
 - **Known:** the client reports $250,000/year of Power Apps spend. The invoice may bundle entitlements still needed after migration. A fourth app for already-licensed users need not add a license.
-- **Example, not a forecast:** if Finance can remove half that bill only after six months, the license reduction over three years is $125,000 × 2.5 = **$312,500**. If all additional build and operating costs versus staying are lower than that, build is cheaper. If renewal cannot change, the license saving is zero.
 - **Evidence to collect:** Finance obtains retain/retire quotes and effective dates, including flows, capacity and connectors. Engineering logs build, review, support and integration hours at loaded rates. Infra and Security quote their operating costs. An admin reconciles Devin subscription and metered usage to billing; include seats only once. Do not estimate Devin dollars from wall-clock time or ACUs.
 
-### Can we save $100,000 a year?
+### Pilot scorecard: measure agent effort, then price the outcome
 
-Use the proposed **$200 per funded engineer per month as a project budget, not a Devin price or throughput guarantee**. If the entire license bill goes away, total incremental annual spend must not exceed $150,000 to meet the target. App operators don't need Devin to use the running app.
+The proposed **ten builders × $200 per month = $2,000/month** ($24,000 annualized only if continued for twelve months). This is a project allowance, not a Devin quote, pooled entitlement or promised amount of compute. The running apps do not need Devin seats for operators.
 
-| Funded builders | Annual Devin budget | Left for all other net costs at full retirement | Left at 50% retirement |
-|---:|---:|---:|---:|
-| 60 | $144,000 | $6,000 | −$119,000 |
-| 10 | $24,000 | $126,000 | $1,000 |
-| 5 | $12,000 | $138,000 | $13,000 |
+| Capture | How Finance should use it |
+|---|---|
+| Session ID, app, work type, accepted change ID and date | Tag parent and child sessions; count each once. Include failed, retried and abandoned work. Start with a refund approval-rule change, its review and its tests. |
+| Agent Compute Units, **if the contract meters ACUs** | ACUs measure agent work; context gathering, execution and rework affect consumption. Sleeping uses none; waiting on tests generally adds only VM overhead. Sum the period’s attributable ACUs per work type and divide by operator-accepted changes of that type. With no accepted changes, show usage and zero deliveries, not a ratio. |
+| Subscription allocation and actual billed usage in dollars | Reconcile the ledger with the invoice, including commitments or overage where applicable. Do not confuse a zero overage with a free build, double-count included usage, or convert ACUs to dollars. On a dollar-metered plan, use the dollar statement directly. |
+| Loaded engineer hours, support burden, elapsed delivery time and outcome | Compare accepted first builds to first builds; compare later rule changes to similar changes. Report total attributable billed dollars plus loaded hours per accepted change. Do not extrapolate one app’s complexity to the next ten. |
 
-Start with five funded builders; log the actual usage for all sessions, retries and reviews, plus human integration and support time. A first-month measurement is useful even if no production cutover fits in it: cost one accepted workflow slice and one follow-up change, not a count of generated screens. With a $1,000 monthly pool, estimated comparable slices per month = pool ÷ measured billed dollars per accepted slice, capped by reviewer and integration capacity. This only applies where the contract actually permits pooling. If $200 meant a single shared monthly budget, its annual total is $2,400 instead.
+At the first monthly checkpoint, compare billed Devin spend to the approved budget. Review retries, unexpected integration work and operator acceptance before authorizing further spend; do not auto-expand seats. The prototype session reports do not supply billed dollars.
 
-Keep year-one and steady-state savings separate. Six months of full-price coexistence leaves at most $125,000 of first-year license relief. With the five-builder budget that leaves only $13,000 for **all** remaining incremental costs to hit the year-one target. Count a shared developer subscription against this portfolio only to the extent Finance can justify that allocation; don't shift project costs to unrelated initiatives to make the result pass.
+For the **$100,000 annual savings target**, compare the recurring cost of staying with the recurring cost of operating the replacements, using the actual renewal reduction and allocated Devin, labor and operating costs. Report total year-one cash and loaded labor separately from post-renewal savings and three-year total cost. Reprice the wider rollout before onboarding the other 50.
 
 ## Sources and client discovery
 
@@ -50,4 +50,4 @@ Keep year-one and steady-state savings separate. Six months of full-price coexis
 - [Licensing FAQ](https://learn.microsoft.com/en-us/power-platform/admin/powerapps-flow-licensing-faq) and [tenant inventory](https://learn.microsoft.com/en-us/power-platform/admin/power-platform-inventory): ask which users, connectors and flows still need licenses after all three retire.
 - [Canvas Git integration](https://learn.microsoft.com/en-us/power-platform/alm/git-integration/canvas-apps-git-integration) and [Test Studio](https://learn.microsoft.com/en-us/power-apps/maker/canvas-apps/test-studio): compare the client's actual release process, not maker versus operator screenshots.
 - [Dataverse auditing](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing) and [connector policies](https://learn.microsoft.com/en-us/power-platform/admin/dlp-connector-classification): map which managed controls need an engineering owner.
-- [Devin pricing](https://devin.ai/pricing) and [account consumption](https://app.devin.ai/settings/analytics?tab=consumption#analytics-consumption-dashboard): use the client's scoped quote and actual billed dollars.
+- [How Devin meters usage](https://docs.devin.ai/admin/billing/usage), [session insights](https://docs.devin.ai/product-guides/session-insights#acu-usage) and [account consumption](https://app.devin.ai/settings/analytics?tab=consumption): confirm the client's meter, quote and actual billed dollars with the admin.
