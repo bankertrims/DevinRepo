@@ -29,7 +29,7 @@ function StatCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="transition-shadow hover:shadow-md">
+    <Card role="group" aria-label={label} className="transition-shadow hover:shadow-md">
       <CardContent className="p-5">
         <div className="flex items-start justify-between">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -83,7 +83,7 @@ export default async function FlagsPage() {
             className="transition-shadow duration-200 hover:shadow-md"
           >
             <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 basis-full md:flex-1">
                 <div className="flex items-center gap-2.5">
                   <Link
                     href={`/flags/${flag.key}`}
@@ -102,7 +102,7 @@ export default async function FlagsPage() {
               </div>
 
               {isAdmin ? (
-                <div className="flex items-center gap-5">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                   <form action={toggleFlag} className="flex items-center gap-2.5">
                     <input type="hidden" name="id" value={flag.id} />
                     <input

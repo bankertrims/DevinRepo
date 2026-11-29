@@ -9,9 +9,9 @@ test("admin toggle writes audited before→after", async ({ page }) => {
   const [flag] = await client`select id, key, enabled from feature_flags order by key limit 1`;
   await client.end();
 
-  const card = page.locator("div.rounded-xl", { hasText: flag.key }).first();
-  await card.locator('[role="switch"]').click();
-  await page.waitForTimeout(1000);
+  const toggle = page.getByRole("switch", { name: `Toggle ${flag.key}`, exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", String(!flag.enabled));
 
   const client2 = sql();
   await expectAuditRow(client2, "feature_flag.toggled", flag.id, USERS.admin.email);
