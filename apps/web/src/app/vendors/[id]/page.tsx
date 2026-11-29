@@ -61,18 +61,27 @@ type NoteEntry = { when: Date | null; author: string | null; text: string };
 
 function parseNotes(notes: string | null): NoteEntry[] {
   if (!notes) return [];
-  return notes.split("\n").filter(Boolean).map((line) => {
+  const entries: NoteEntry[] = [];
+  for (const line of notes.split("\n")) {
+    const last = entries[entries.length - 1];
+    if (last && line.startsWith("\t")) {
+      last.text += `\n${line.slice(1)}`;
+      continue;
+    }
+    if (!line) continue;
     const m = line.match(/^\[(.+?)\] ([^:]+): (.*)$/);
     if (m) {
       const when = new Date(m[1]);
-      return {
+      entries.push({
         when: isNaN(when.getTime()) ? null : when,
         author: m[2],
         text: m[3],
-      };
+      });
+    } else {
+      entries.push({ when: null, author: null, text: line });
     }
-    return { when: null, author: null, text: line };
-  });
+  }
+  return entries;
 }
 
 function auditDetail(entry: {

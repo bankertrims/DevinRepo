@@ -126,7 +126,8 @@ export async function addVendorNote(
       where: eq(vendors.id, id),
     });
     if (!existing) throw new Error("Vendor not found");
-    const line = `[${new Date().toISOString()}] ${user.email}: ${note.replace(/\s+/g, " ")}`;
+    // Indent continuation lines so only the server can start a new note entry.
+    const line = `[${new Date().toISOString()}] ${user.email}: ${note.replaceAll("\n", "\n\t")}`;
     await auditedMutation({
       action: "vendor.note_added",
       entity: "vendor",
