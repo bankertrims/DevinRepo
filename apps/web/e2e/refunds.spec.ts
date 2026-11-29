@@ -108,3 +108,23 @@ test("the decision bar cannot act on a filtered-out request", async ({ page }) =
   await expect(bar).toContainText("Select a refund");
   await expect(bar.getByRole("button")).toHaveCount(0);
 });
+
+test("both refund decisions have a visible keyboard focus outline", async ({ page }) => {
+  await signIn(page, USERS.reviewer.email, USERS.reviewer.password);
+  await page.goto("/refunds");
+  await page.getByLabel("Filter by Status").selectOption("pending");
+  await page.locator("tbody tr").first().getByRole("button").click();
+
+  const dock = page.getByRole("region", { name: "Refund decision" });
+  // Back-tab from Deny to enter keyboard modality before checking both actions.
+  await dock.getByRole("button", { name: "Deny" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  for (const name of ["Approve", "Deny"]) {
+    const button = dock.getByRole("button", { name });
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS("outline-style", "solid");
+    await expect(button).toHaveCSS("outline-width", "2px");
+    await expect(button).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+    await page.keyboard.press("Tab");
+  }
+});
