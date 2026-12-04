@@ -1,3 +1,8 @@
+import { isIP } from "node:net";
+import { trustedProxyHops } from "./trusted-proxy";
+
+export { trustedProxyHops };
+
 // In-memory failed-login limiter. Single-process only; swap the Map for a
 // shared store (e.g. Redis/Postgres) if the console runs on multiple instances.
 
@@ -9,11 +14,22 @@ const IP_MAX_FAILURES = 20;
 const BASE_LOCKOUT_MS = 60_000;
 const MAX_LOCKOUT_MS = 15 * 60_000;
 const MAX_ENTRIES = 50_000;
+// Caps failures across all keys, so rotating emails or IPs cannot remove the limit.
+export const GLOBAL_MAX_FAILURES = 100;
 
 // bcrypt (cost 10, same as seeded hashes) of a random value nobody knows.
 export const DUMMY_PASSWORD_HASH = "$2a$10$dY4q4FKCxOD62vnJW7Z.rOhzeh3PdQdMNCCVkefIv3IL.uq9dj/r6";
 
 const entries = new Map<string, Entry>();
+const globalBudget = { failures: 0, windowStart: 0 };
+
+function globalBudgetSpent(now: number) {
+  if (now - globalBudget.windowStart > WINDOW_MS) {
+    globalBudget.failures = 0;
+    globalBudget.windowStart = now;
+  }
+  return globalBudget.failures >= GLOBAL_MAX_FAILURES;
+}
 
 function limitFor(key: string) {
   return key.startsWith("ip:") ? IP_MAX_FAILURES : EMAIL_MAX_FAILURES;
@@ -70,7 +86,8 @@ function keys(email: string, ip: string | null) {
 
 /**
  * Call before any DB lookup or password check. Returns false if the email or
- * IP is locked out (or the limiter is saturated with active lockouts).
+ * IP is locked out, the global failure budget is spent, or the limiter is
+ * saturated with active lockouts.
  * Otherwise the attempt is counted as a failure up front, so concurrent
  * guesses cannot slip past the limit; call `loginSucceeded` once the password
  * matches to take it back.
@@ -78,6 +95,7 @@ function keys(email: string, ip: string | null) {
 export function beginLoginAttempt(email: string, ip: string | null): boolean {
   const now = Date.now();
   const ks = keys(email, ip);
+  if (globalBudgetSpent(now)) return false;
   if (ks.some((k) => isLocked(k, now))) return false;
   for (const k of ks) {
     if (!entries.has(k)) {
@@ -90,11 +108,13 @@ export function beginLoginAttempt(email: string, ip: string | null): boolean {
     e.failures += 1;
     e.lastFailure = now;
   }
+  globalBudget.failures += 1;
   return true;
 }
 
 export function loginSucceeded(email: string, ip: string | null) {
   entries.delete(`email:${email}`);
+  if (globalBudget.failures > 0) globalBudget.failures -= 1;
   const e = ip ? entries.get(`ip:${ip}`) : undefined;
   if (!e) return;
   if (e.failures > 0) e.failures -= 1;
@@ -105,15 +125,18 @@ export function loginSucceeded(email: string, ip: string | null) {
   e.lockouts = 0;
 }
 
-export function clientIp(headers: unknown): string | null {
+export function clientIp(headers: unknown, hops = trustedProxyHops()): string | null {
+  if (hops <= 0) return null;
   const get = (name: string): string | null => {
     if (!headers) return null;
     if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
     const v = (headers as Record<string, string | string[] | undefined>)[name];
-    return Array.isArray(v) ? v[0] ?? null : v ?? null;
+    return Array.isArray(v) ? v.join(",") : v ?? null;
   };
-  // Next.js sets x-forwarded-for to the socket address only when absent, and proxies
-  // append to it, so the last hop is the one the client cannot forge.
-  const hops = get("x-forwarded-for")?.split(",") ?? [];
-  return hops[hops.length - 1]?.trim() || null;
+  // Next.js only sets x-forwarded-for when absent, so everything left of what
+  // the trusted proxies appended is client-supplied. Each trusted proxy appends
+  // its peer, so the client is the entry `hops` positions from the right.
+  const chain = get("x-forwarded-for")?.split(",").map((h) => h.trim()) ?? [];
+  const ip = chain[chain.length - hops];
+  return ip && isIP(ip) ? ip : null;
 }
